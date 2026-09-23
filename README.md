@@ -326,7 +326,10 @@ broken one, so `npm run build` before claiming a change works is a rule, not a s
     Both aim their write paths at a stub or a dead loopback port, so a green run leaves the real
     memory store untouched. `0.2.2` ships the same compiled output as `0.2.1` — the two lines that
     reach the archive are manifest metadata — so these are the same numbers re-read on the rebuilt
-    bundle rather than new ones.
+    bundle rather than new ones. **`0.2.3` is not that case.** It changes compiled payload, so both
+    passes above still describe the `0.2.2` bundle and have not been re-run against the bundle the
+    version row near the top of this file names. Re-running them is a task, not an assumption, and
+    until it is done those figures belong to `0.2.2`.
   - What neither command can reach is the **gesture**. The OS context-menu click and the physical
     Ctrl/Cmd+Shift+H keystroke are raised by browser chrome, above the renderer, where no synthetic
     input event lands. The handlers behind them are ordinary code and the specs drive them; the two
