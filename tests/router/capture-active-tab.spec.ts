@@ -433,10 +433,12 @@ describe("the manual path does not weaken the passive one — G1.7", () => {
   });
 
   it("never reports an unacknowledged capture as stored", async () => {
-    const { send } = await workerWith(
+    const { mock, send } = await workerWith(
       { status: "captured", providerId: "chatgpt", url: CHATGPT_URL, result: extractionFor() },
       {},
-      { body: { success: false, error: "refused: contains personal data" } }
+      // `success` with no `record_id`: the runtime claimed success and the envelope was wrong, so
+      // nothing about the record was judged and repeating it is the honest response (G2.9).
+      { body: { success: true } }
     );
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -444,11 +446,44 @@ describe("the manual path does not weaken the passive one — G1.7", () => {
 
     /**
      * The runtime did not acknowledge this record, so "Stored." must not appear. What does appear is
-     * `NOT_ACKNOWLEDGED` and the promise of a retry, because the entry is durably in the queue — a
-     * refusal is repeated until it lifts rather than discarding the conversation (G2.2, G2.9).
+     * `NOT_ACKNOWLEDGED` and the promise of a retry, because the entry is durably in the queue — it is
+     * repeated until it is acknowledged rather than discarding the conversation (G2.2, G2.9).
      */
     expect(report(response).code).toBe("NOT_ACKNOWLEDGED");
     expect(report(response).detail).not.toBe("Stored.");
+    expect(String(report(response).detail)).toMatch(/retried/i);
     expect(String(response.error ?? "")).toBe("");
+
+    const stored = mock.storage.local.data[QUEUE_STORAGE_KEY] as { entries?: unknown[] } | undefined;
+    expect(stored?.entries ?? []).toHaveLength(1);
+  });
+
+  it("reports a capture the runtime refused as refused, in the runtime's own words — G2.2", async () => {
+    const { mock, send } = await workerWith(
+      { status: "captured", providerId: "chatgpt", url: CHATGPT_URL, result: extractionFor() },
+      {},
+      { body: { success: false, error: "precondition blocked: PII risk=0.90 patterns=[...]" } }
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { response } = await send({ type: "CAPTURE_ACTIVE_TAB" });
+
+    /**
+     * This body used to be asserted as `NOT_ACKNOWLEDGED`, and that is how the defect survived a guard
+     * test written for it: the fixture and the code came from the same belief, so a `success: false`
+     * reply was filed under "has not acknowledged it yet, so it will be retried" and the assertion
+     * agreed with it. Nothing here is pending. The runtime read the record, judged it and declined it,
+     * so the reply must say that and quote the reason, which is the only part a person can act on.
+     */
+    expect(response.success).toBe(false);
+    expect(report(response).code).toBe("REFUSED");
+    expect(report(response).code).not.toBe("NOT_ACKNOWLEDGED");
+    expect(String(response.error ?? "")).toContain("PII risk=0.90");
+    expect(String(report(response).detail)).toContain("PII risk=0.90");
+
+    // A refusal is a verdict on this record, not grounds for discarding it — the conversation is still
+    // here, so the retry can still honour it if the runtime's precondition lifts (G2.2).
+    const stored = mock.storage.local.data[QUEUE_STORAGE_KEY] as { entries?: unknown[] } | undefined;
+    expect(stored?.entries ?? []).toHaveLength(1);
   });
 });

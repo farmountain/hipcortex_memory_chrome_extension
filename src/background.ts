@@ -146,6 +146,27 @@ function conversationFailure(
 }
 
 /**
+ * What a refusal means, in one sentence, for every place that has to say it.
+ *
+ * Both halves are load-bearing. Without the runtime's words the user cannot act — for the PII
+ * precondition those words are the only thing that names what tripped it. Without the consequence the
+ * sentence reads as a promise of eventual delivery, which is precisely what a refusal contradicts: a
+ * refusal is the runtime judging *this record*, so repeating it gives the same answer until the
+ * runtime's own precondition changes (`cortexbridge-retention-boundary` task 5.1).
+ *
+ * Composed once here rather than in each surface, because the popup and the side panel must not be
+ * free to describe one outcome in two ways — that is how a user comes to trust the wrong one.
+ */
+const REFUSAL_CONSEQUENCE =
+  "It is kept here and retried, but the same record gets the same answer until the runtime's precondition changes.";
+
+function refusedSentence(refusalReason: string | null): string {
+  return refusalReason === null
+    ? `Refused by the runtime, which gave no reason. ${REFUSAL_CONSEQUENCE}`
+    : `Refused by the runtime — ${refusalReason}. ${REFUSAL_CONSEQUENCE}`;
+}
+
+/**
  * Fold the pipeline's answer into the report, without inventing a second vocabulary for it.
  *
  * `toCaptureResponse` already decides what `success` means for a capture — the core is now
@@ -159,6 +180,12 @@ function conversationFailure(
  * acknowledgement rule exists to prevent (G2.9). A surface can therefore render three states without
  * matching prose: no code means stored, `NOT_ACKNOWLEDGED` means kept locally, and `success: false`
  * means the click produced nothing.
+ *
+ * A refusal is the case that exposed the flaw in that tidy three-way split: it is *also* durably
+ * queued, so it satisfied "kept, therefore a success" while the one fact the user needed — the runtime
+ * judged this conversation and said no — appeared nowhere in the report. `REFUSED` is that fact, and
+ * it is reported as a failure because the distinction a user must be able to draw is "not yet" versus
+ * "not ever".
  */
 function toConversationResponse(
   outcome: PipelineOutcome,
@@ -181,6 +208,22 @@ function toConversationResponse(
       return conversationResponse({ ...base, code: "NOT_ACKNOWLEDGED" }, refusal.error);
     case "delivered":
       return conversationResponse({ ...base, detail: "Stored." });
+    case "queued":
+      /**
+       * A refused send and a transient one both arrive here as `queued`, because the capture is kept
+       * either way — and they are not the same news. A single sentence for both told a user their
+       * conversation "will be retried" when the runtime had already read it and declined it, so the
+       * retry it promised could not succeed. The transport's `kind` is the whole difference.
+       */
+      if (outcome.kind === "refused") {
+        const sentence = refusedSentence(outcome.refusalReason);
+        return conversationResponse({ ...base, code: "REFUSED", detail: sentence }, sentence);
+      }
+      return conversationResponse({
+        ...base,
+        code: "NOT_ACKNOWLEDGED",
+        detail: "Kept here — the runtime has not acknowledged it yet, so it will be retried.",
+      });
     default:
       return conversationResponse({
         ...base,
@@ -364,9 +407,14 @@ function toSendResponse(result: SendResult): MessageResponse {
 /**
  * A reply about a captured conversation.
  *
- * `success` means "the core is now responsible for this capture" — delivered or durably queued. A
- * refusal and a paused queue are both reported as failures, with the pause message naming the
- * unacknowledged count (G2.3).
+ * `success` means "the core is now responsible for this capture" — delivered, or durably queued
+ * *because the runtime has not judged it yet*. A refusal is a third case, and it is reported as a
+ * failure. This docblock has claimed that since it was written while the code answered `success:
+ * true`, because a refused send is queued, `queued` fell to the default arm, and the default arm said
+ * yes. The capture really is kept, so `success: true` was defensible in the narrow sense and wrong in
+ * the sense that matters: the surfaces read `success` to choose between "stored" and "could not", and
+ * a refusal is the one outcome where "could not" is permanent. A paused queue is reported as a failure
+ * too, with the message naming the unacknowledged count (G2.2, G2.3).
  */
 function toCaptureResponse(outcome: PipelineOutcome): MessageResponse {
   switch (outcome.status) {
@@ -374,6 +422,10 @@ function toCaptureResponse(outcome: PipelineOutcome): MessageResponse {
       return { success: false, error: `capture refused (${outcome.code}): ${outcome.detail}`, data: outcome };
     case "paused":
       return { success: false, error: outcome.message, data: outcome };
+    case "queued":
+      return outcome.kind === "refused"
+        ? { success: false, error: refusedSentence(outcome.refusalReason), data: outcome }
+        : { success: true, data: outcome };
     default:
       return { success: true, data: outcome };
   }

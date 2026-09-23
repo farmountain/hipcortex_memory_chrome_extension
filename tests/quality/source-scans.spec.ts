@@ -286,7 +286,18 @@ describe("the queue is transport, not memory — G2.1", () => {
     // deriving meaning from a waiting entry instead of forwarding it. Prose is excluded for the same
     // reason the cognitive scan excludes it: a comment that explains the field is the contract being
     // documented, and the boundary is crossed by reading it, not by mentioning it.
-    const BOOKKEEPING = /nextAttemptAt|\.enqueuedAt\b|\.refusalReason\b|\bmarkAttempt\b/;
+    //
+    // `refusalReason` is the one name here that is no longer queue-only, and the two exemptions are
+    // narrow on purpose. The transport puts the runtime's own words on `SendResult.refusalReason`
+    // (`src/api/transport/types.ts`, `docs/PROTOCOL.md` section 3.2) precisely so that a deterministic
+    // refusal is legible rather than invisible, and the pipeline relays them into its outcome. Those
+    // two reads *forward* a verdict the runtime already gave, which is the thing this rule permits;
+    // what it forbids is a module outside the queue reading the field off a **waiting entry** and
+    // drawing its own conclusion from it. The lookbehinds name the two legitimate receivers so the
+    // rule keeps every tooth it had elsewhere, in the same style as `REACHES_AN_ENTRY` above — which
+    // exempts `Object.entries` for exactly the same reason.
+    const BOOKKEEPING =
+      /nextAttemptAt|\.enqueuedAt\b|(?<!sent)(?<!outcome)\.refusalReason\b|\bmarkAttempt\b/;
     expect(codeViolations(outsideQueue(), BOOKKEEPING)).toEqual([]);
 
     // Positive control: the queue itself names every one of those, in code, so the absence above is
@@ -297,6 +308,19 @@ describe("the queue is transport, not memory — G2.1", () => {
         true
       );
     }
+
+    // Second positive control, for the one name the pattern now carves out: reading the verdict off a
+    // waiting entry is still caught, under whatever a later layer decides to call the receiver. Without
+    // this the exemption above would be indistinguishable from having deleted the rule.
+    expect(
+      findViolations(
+        [
+          { path: "src/synthetic.ts", content: "const why = entry.refusalReason;" },
+          { path: "src/synthetic.ts", content: "if (held.refusalReason) draft();" },
+        ],
+        BOOKKEEPING
+      )
+    ).toHaveLength(2);
   });
 
   it("does not search, match or rank a waiting entry", () => {

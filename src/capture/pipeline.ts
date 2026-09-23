@@ -29,7 +29,7 @@
 
 import { toEgressRecord } from "../schema/index.js";
 import type { CaptureEvent } from "../schema/index.js";
-import type { SendFailureReason, Transport } from "../api/transport/index.js";
+import type { SendFailureKind, SendFailureReason, Transport } from "../api/transport/index.js";
 import { normalizeCapture, newEventId } from "./normalize/normalize.js";
 import type { NormalizeFailureCode } from "./normalize/normalize.js";
 import { enqueueEvent, pauseMessage } from "./queue/queue.js";
@@ -69,7 +69,24 @@ export interface PipelineDeps {
 
 export type PipelineOutcome =
   | { readonly status: "delivered"; readonly eventId: string; readonly recordId: string }
-  | { readonly status: "queued"; readonly eventId: string; readonly reason: SendFailureReason }
+  | {
+      readonly status: "queued";
+      readonly eventId: string;
+      readonly reason: SendFailureReason;
+      /**
+       * Whether repeating this send could ever succeed, relayed from the transport rather than
+       * re-derived here.
+       *
+       * A refused send is enqueued exactly like a transient one — the capture is kept either way — so
+       * `status` alone cannot separate a permanent refusal from a dropped connection, and every reader
+       * downstream needs the difference to say which happened. It is copied from `SendResult` because
+       * the transport is the layer that read the runtime's answer; a second judgement here would be a
+       * second answer free to drift from it.
+       */
+      readonly kind: SendFailureKind;
+      /** The runtime's own words when it refused, verbatim; `null` when it gave none (G2.2). */
+      readonly refusalReason: string | null;
+    }
   | { readonly status: "paused"; readonly unacknowledged: number; readonly message: string }
   | { readonly status: "rejected"; readonly code: RejectionCode; readonly detail: string }
   | { readonly status: "inert"; readonly reason: "auto-capture-disabled" };
@@ -148,5 +165,11 @@ export async function runCapturePipeline(
     };
   }
 
-  return { status: "queued", eventId, reason: sent.reason };
+  return {
+    status: "queued",
+    eventId,
+    reason: sent.reason,
+    kind: sent.kind,
+    refusalReason: sent.refusalReason,
+  };
 }

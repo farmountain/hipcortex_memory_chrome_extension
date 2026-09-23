@@ -231,6 +231,8 @@ describe("queued on a delivery failure", () => {
       status: "queued",
       eventId: "evt-spec",
       reason: "NOT_ACKNOWLEDGED",
+      kind: "transient",
+      refusalReason: null,
     });
     expect(stub.calls).toBe(1);
 
@@ -239,6 +241,33 @@ describe("queued on a delivery failure", () => {
     expect(state.entries[0]?.event.eventId).toBe("evt-spec");
     expect(state.entries[0]?.attempts).toBe(0);
     expect(state.entries[0]?.nextAttemptAt).toBe(new Date(NOW.getTime() + 2000).toISOString());
+  });
+
+  it("relays a refusal's kind and the runtime's own words instead of flattening them to queued", async () => {
+    /**
+     * The outcome is the only thing the router ever sees, and `status: "queued"` is true of a refusal
+     * and of a dropped connection alike. While this layer dropped the transport's `kind`, no reader
+     * downstream could recover the difference, so a capture the runtime had permanently declined
+     * reached the user as "not acknowledged yet, so it will be retried" — a retry that could never
+     * succeed, described as one that would.
+     */
+    const { outcome } = run({
+      result: validExtraction(),
+      reply: refused("NOT_ACKNOWLEDGED", {
+        kind: "refused",
+        refusalReason: "precondition blocked: PII risk=0.90",
+      }),
+    });
+
+    await expect(outcome).resolves.toMatchObject({
+      status: "queued",
+      kind: "refused",
+      refusalReason: "precondition blocked: PII risk=0.90",
+    });
+
+    // A refusal is a verdict on this record, not grounds for discarding it: it is still kept (G2.2).
+    const state = await readQueue();
+    expect(state.entries).toHaveLength(1);
   });
 
   it("labels the failure as a transport problem, not a perception one", async () => {

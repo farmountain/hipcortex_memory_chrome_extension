@@ -8,11 +8,15 @@
  *
  * 1. it reaches the worker as `CAPTURE_ACTIVE_TAB` — the message that runs a `manual` trigger, the one
  *    capture path the passive setting deliberately does not gate; and
- * 2. it leaves a sentence on screen that a person can act on, in all three outcomes, with the
+ * 2. it leaves a sentence on screen that a person can act on, in all four outcomes, with the
  *    "kept here, will be retried" case never worded as "Stored."
  *
  * The third assertion is the one that would have caught the original bug: whatever the worker says,
  * the surface must not report a capture the runtime has not acknowledged as a completed one.
+ *
+ * A refusal is asserted apart from a queue because for a while the two were one sentence. A refusal is a
+ * finished judgement — "not ever" — while a queue is "not yet", and a surface that renders one as the
+ * other tells a user to wait for something that will never arrive.
  *
  * The popup and the side panel are both driven from their **shipped** markup, read from disk by
  * `bootSurface`, so a control that exists in a controller but not in the packaged HTML fails here.
@@ -55,6 +59,26 @@ const DENIED = {
     code: "SITE_ACCESS_DENIED",
     providerId: "chatgpt",
     url: "https://chatgpt.com/c/1",
+  },
+};
+
+/**
+ * A refusal: the runtime read the record, judged it and declined it. The capture is kept, so the shape
+ * carries `captured: true` — and it is still a failure, because the retry the queue holds cannot make
+ * the runtime say something different about this record.
+ */
+const RUNTIME_REFUSED = {
+  success: false,
+  error:
+    "Refused by the runtime — precondition blocked: PII risk=0.90. It is kept here and retried, but the same record gets the same answer until the runtime's precondition changes.",
+  data: {
+    captured: true,
+    code: "REFUSED",
+    providerId: "claude",
+    url: "https://claude.ai/chat/1",
+    messages: 4,
+    detail:
+      "Refused by the runtime — precondition blocked: PII risk=0.90. It is kept here and retried, but the same record gets the same answer until the runtime's precondition changes.",
   },
 };
 
@@ -194,6 +218,26 @@ describe("the popup captures the conversation in front of you — G1.12", () => 
     const note = textOf("conversation-capture-note");
     expect(note).toContain("SITE_ACCESS_DENIED");
     expect(note).toMatch(/allow/i);
+  });
+
+  it("shows a capture the runtime refused as refused, in the runtime's own words — G2.2", async () => {
+    await bootSurface("popup", replies(RUNTIME_REFUSED));
+    await click("btn-capture-conversation");
+
+    const note = textOf("conversation-capture-note");
+    // Neither of the other two answers is true of this one: it was not stored, and it is not waiting
+    // its turn. The reason the runtime gave is the only part of it a person can act on.
+    expect(note).toContain("REFUSED");
+    expect(note).toContain("PII risk=0.90");
+    expect(note).not.toContain("Stored.");
+    // The queued wording promises delivery, and the extended form of it added "nothing was lost" —
+    // true here, and reassuring in a way that hides the judgement the runtime actually made.
+    expect(note).not.toMatch(/nothing was lost/i);
+
+    const node = document.getElementById("conversation-capture-note")!;
+    expect(node.classList.contains("err")).toBe(true);
+    expect(node.classList.contains("pending")).toBe(false);
+    expect(node.classList.contains("ok")).toBe(false);
   });
 
   it("leaves the button usable after a failure", async () => {

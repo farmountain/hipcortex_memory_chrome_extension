@@ -100,7 +100,9 @@ function placementNote(
  * - a failure: the typed reason, which names the page, the provider or the grant that is missing.
  *
  * The last case is built from `error` and `code` together: "it did not work" without the reason is
- * exactly what made the original report impossible to act on.
+ * exactly what made the original report impossible to act on. `REFUSED` arrives as a failure and not
+ * as a keener `NOT_ACKNOWLEDGED`, because the runtime judged the record and declined it: the pending
+ * state would promise a delivery the retry cannot make.
  */
 function conversationCaptureNote(
   response: MessageResponse<ConversationCaptureReport>

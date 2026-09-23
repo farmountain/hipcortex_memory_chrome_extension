@@ -399,6 +399,12 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
  *   captured code is worth showing: it is a fact about the site's markup.
  * - `NOT_ACKNOWLEDGED` — the runtime did not take responsibility for the capture. The queue holds
  *   it (G2.3); "saved" would be a lie and "lost" would be a different lie.
+ * - `REFUSED` — the runtime read the record, judged it and declined it. The capture is still kept and
+ *   still retried, so this is not `NOT_ACKNOWLEDGED` with a harsher word: the difference is that
+ *   repeating it produces the same answer until the runtime's own precondition changes, and the words
+ *   the runtime gave are the only part a user can act on. Without this code a permanent refusal and a
+ *   dropped connection reached the user as one sentence, and that sentence promised a retry the second
+ *   would honour and the first never would (G2.2, G2.3).
  */
 export const CONVERSATION_CAPTURE_CODES = [
   "NO_ACTIVE_TAB",
@@ -407,6 +413,7 @@ export const CONVERSATION_CAPTURE_CODES = [
   "SITE_ACCESS_DENIED",
   "EXTRACTION_FAILED",
   "NOT_ACKNOWLEDGED",
+  "REFUSED",
 ] as const;
 
 export type ConversationCaptureCode = (typeof CONVERSATION_CAPTURE_CODES)[number];

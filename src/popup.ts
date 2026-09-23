@@ -198,7 +198,9 @@ async function setPassiveCapture(on: boolean): Promise<void> {
  * - a failure: the typed reason, which names the page, the provider or the grant that is missing.
  *
  * The last case is deliberately built from `error` and `code` together. "It did not work" without the
- * reason is what made the original report impossible to act on.
+ * reason is what made the original report impossible to act on. `REFUSED` arrives as a failure and not
+ * as a keener `NOT_ACKNOWLEDGED`, because the runtime judged the record and declined it: rendering it
+ * as the pending state would promise a delivery the retry cannot make.
  */
 function conversationCaptureNote(response: MessageResponse<ConversationCaptureReport>): [string, boolean, boolean] {
   const report = response.data;
