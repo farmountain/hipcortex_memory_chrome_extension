@@ -12,7 +12,7 @@
     { "stage": "validation-planning", "entries": ["Q3", "Q12", "Q13", "Q22", "Q23", "Q24", "Q25", "Q26", "Q27", "Q28", "Q29", "Q30", "Q35", "Q37", "Q38", "Q40", "Q41", "Q42", "Q44"] },
     { "stage": "unknowns", "entries": ["Q4", "Q5", "Q11", "Q20", "Q21", "Q45", "Q46"] },
     { "stage": "planning", "entries": ["Q6", "Q9", "Q18", "Q43"] },
-    { "stage": "react-iterations", "entries": ["Q7", "Q8", "Q10", "Q16", "Q17", "Q31", "Q32", "Q33", "Q34", "Q36", "Q39", "Q47"] }
+    { "stage": "react-iterations", "entries": ["Q7", "Q8", "Q10", "Q16", "Q17", "Q31", "Q32", "Q33", "Q34", "Q36", "Q39", "Q47", "Q48"] }
   ],
   "questions": [
     {
@@ -1038,6 +1038,35 @@
       ],
       "resolution": "Two of the six providers refused the pages they exist to read, and both refusals were invisible because each adapter's URL cases were built from the same belief as its pattern. ChatGPT described project conversations in its comment and did not accept them in its regex; Grok declared `/chat/<id>` while the app serves `/c/<id>`. The shared contract then re-ran the pattern's own assumption for every provider, so a green suite was evidence that the fixtures agreed with the code and not that either matched a page. Both patterns now accept the shape the app actually serves, each keeps the shape it accepted before so no URL is refused that used to be claimed, and the project home page and the id-less segments stay refused so the fail-closed property is unchanged. The reported code was a second defect rather than the first: PAGE_NOT_WATCHED is reached only after the origin has been resolved as one this build reads, so its message asserted something the code had already disproved, and the honest code for a granted site with nothing answering in the tab is TAB_UNREACHABLE.",
       "doesNotEstablish": "That the other three providers are correct. Their patterns were checked against the one URL the user supplied and nothing else, so a second conversation shape any of them serves is still unverified, and the shared contract still derives its URL cases from one declared URL per provider, which is the property that let this survive. It also does not establish that the four element ladders read today's DOM: no live provider page was opened in this session, and the fixtures remain shaped to the declared ladders rather than recorded from the sites."
+    },
+    {
+      "id": "Q48",
+      "stage": "react-iterations",
+      "critical": true,
+      "question": "Two readings of the same machine disagreed. Chrome answered the connection test with \"Access to the specified native messaging host is forbidden\" for a host the registry shows as registered, and a probe of that host said the core was unreachable with `fetch failed` while a different client on the same machine reached the same core. Was the difference the client, or was something else being measured?",
+      "state": "self-resolved",
+      "attempts": 3,
+      "artifactsTried": [
+        "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.hipcortex.bridge - registered, and its manifest is a real file at %LOCALAPPDATA%\\HipCortex, so 'not registered' was not the state",
+        "the host manifest's allowed_origins against the id chrome://extensions reports for the loaded profile - the manifest named chrome-extension://eklnpdcephecmddelagbablmeajoogkf/ (derived from the `key` that public/manifest.json pins) while the profile Chrome was actually running reported pjapbnibehgmgilenkgndfpfjkokikbl and location 1, which is the store",
+        "install-host.mjs - allowed_origins is written from deriveExtensionId(), so it can only ever name the id this repository's own build would have",
+        "host/bridge-host.mjs probeCore and forwardToCore - both catch blocks built their reason from error.message alone, and undici keeps the code and the address on error.cause",
+        "a dump of the three fetch failure shapes rather than a guess at them - refused, aborted by our own timer, and a URL fetch will not dial",
+        "a ten-round probe running a Node TCP connect, a Node fetch, and a child PowerShell Invoke-WebRequest against the same core in each round, to see whether the two clients ever disagreed",
+        "netstat -ano and the core's own /health, to tell a stopped listener apart from a listener that accepts and does not answer"
+      ],
+      "evidence": [
+        "$ node .scratch/probe-host.mjs (before) -> 137 bytes, {\"success\":false,\"healthy\":false,\"detail\":\"core not reachable at http://127.0.0.1:3030: fetch failed\"}",
+        "$ node .scratch/probe-host.mjs (after the core recovered) -> 86 bytes, {\"success\":true,\"healthy\":true,\"detail\":\"HTTP 200\"}",
+        "$ node .scratch/probe-host.mjs (after re-installing the host with the fix) -> 140 bytes, {\"success\":false,\"healthy\":false,\"detail\":\"core not reachable at http://127.0.0.1:3030: read ECONNRESET\"} - the real cause named where `fetch failed` had been",
+        "$ node .scratch/err-shape.mjs -> refusal: TypeError/fetch failed with cause.code \"ECONNREFUSED\" and cause.message \"connect ECONNREFUSED 127.0.0.1:53439\"; our own abort: DOMException AbortError with no cause at all; port 1: cause.message \"bad port\" and no code",
+        "$ node .scratch/core-flap.mjs -> rounds 1-3 saw timeouts and ECONNRESET from both clients, rounds 4-10 saw HTTP 200 from both; a second run of the same script saw the same agreement with the failures in different rounds",
+        "$ npm run install:host -- --also-allow=pjapbnibehgmgilenkgndfpfjkokikbl -> exit 0, and the manifest read back lists both chrome-extension://eklnpdcephecmddelagbablmeajoogkf/ and chrome-extension://pjapbnibehgmgilenkgndfpfjkokikbl/",
+        "$ npx vitest run tests/host/framing.spec.ts -> Test Files 1 passed (1) / Tests 24 passed (24)",
+        "$ npm run verify -> Test Files 61 passed (61) / Tests 977 passed (977), exit 0"
+      ],
+      "resolution": "Neither reading was of the same thing, and the disagreement was three separate facts rather than one. The forbidden answer was a mismatch between two extension ids: Chrome refuses to launch a registered native host when the calling extension's id is not in allowed_origins, and that refusal happens before the host program starts, so the advice to start HipCortex could not have been acted on. The repository can only derive the id of its own unpacked build, so a profile running the store build is refused until that id is named too, which is what the new --also-allow flag does. The reachability disagreement was not a client difference: the core was restarting during the session - its pid changed and its version moved - and in a ten-round two-client probe the clients failed and succeeded in the same rounds, so both were reading one intermittently unavailable core rather than two different cores. The host's own reporting was a third defect and the reason the first two were indistinguishable from a core that is simply down: both catch blocks reduced every failure to error.message, which for fetch is always \"fetch failed\", discarding cause.code and cause.message where the address and the reason actually live. describeCoreFailure() now separates a refused connection, a core that accepted the request and never answered, and a URL fetch will not dial - and the dump showed the shape had to be measured, because cause.code is absent for two of the three.",
+      "doesNotEstablish": "That the core is healthy. It answers GET /health with 200 in most rounds and stalls or resets in others, it is flaky for PowerShell and Node alike, and its cause is inside a process this repository does not own and deliberately did not restart, so the intermittent failure is reported and not fixed. It does not establish that the two ids now allowed are the only ones that will ever be needed, only that the store id was the one missing here. It does not establish that the new helper's wording is the right wording for a user, only that it no longer names a cause it does not know. And it does not establish that the old framing spec tested what its name claimed: it called probeCore on port 9, which is in the Fetch specification's bad-port list, so no socket was ever opened and the assertion passed on a URL fetch declines to contact - the rewritten spec uses a closed ephemeral port for the refused case and keeps the bad-port case as its own test rather than deleting the evidence that it was wrong."
     }
   ]
 }
