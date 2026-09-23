@@ -29,11 +29,11 @@ repository already asserts.
 
 | | |
 |---|---|
-| File | `hipcortex-chrome-extension-v0.2.2.zip` |
+| File | `hipcortex-chrome-extension-v0.2.3.zip` |
 | Built by | `npm run package` |
-| Size | 249,061 bytes |
+| Size | 253,613 bytes |
 | Entries | 171 |
-| SHA-256 | `5167E2556DEF93B50E18C189B8921745FD56DC29DBA16F82B9825F1E61D45FE0` |
+| SHA-256 | `881F1C38A18B813CB492B4FC9D121D887B893A044D2C89D0A8627C43FB5DB62A` |
 | `manifest.json` | at the archive root, and **not** byte-identical to `public/manifest.json`: the archived copy has no `key`, because the store refuses any package that carries one (§11) |
 
 `npm run package` refuses to write an archive whose entry names contain a backslash, whose
@@ -71,6 +71,24 @@ builds of an identical tree do not produce identical archives. What `0.2.2` is *
 those two lines: the dashboard locks the description once the item has been uploaded, so changing it
 after publication costs another version, and this is the last release before publication. §3 records
 what changed in the sentence and why.
+
+`0.2.3` is the first release since `0.2.0` that changes shipped source. The same restricted diff
+reports nine files instead of one, and the size reflects it: **253,613 bytes against `0.2.2`'s
+249,061**, a real increase of 4,552 rather than the one-byte noise the previous two releases moved by.
+Seven of the nine files are compiled payload — `src/background.ts`, `src/options.ts`,
+`src/types/index.ts`, `src/ui/connection-badge.ts` and `src/api/transport/native.ts`, plus the ChatGPT
+and Grok adapters, whose conversation-URL patterns were wrong and are the reason this release exists at
+all. The other two, `scripts/install-host.mjs` and `scripts/browser-gate.mjs`, change the build and the
+host installer and reach no archive — a check of the built file confirms it, because no entry name in
+it begins with `scripts/`, and none begins with `public/` either. `public/` is flattened to the archive
+root by `copy-assets.js`, which is why the phrase "the three trees that reach the archive" two
+paragraphs above is generous about `scripts/`.
+
+The entry count is nevertheless still 171. Every one of the changed `src/` files was already a module
+the archive carried, so this release changed the *contents* of entries rather than the *number* of
+them. The size, the entry count and the SHA-256 in the table above were all measured on the file
+`npm run package` wrote for this release, with an independent ZIP implementation rather than the writer
+that produced it.
 
 The in-repo writer stamps every entry with the time it was built, so a rebuild is never
 byte-identical to a previous one — if you rebuild, upload that file and hash the file you uploaded
@@ -152,6 +170,12 @@ is now in the sentence because it is the differentiator: every other tool in thi
 captures a ChatGPT conversation, and almost none of them can say the copies stay on the machine they
 were made on. The provider list is untouched, and it is the part that costs the most budget — 42
 characters, a third of the field, spent naming five products a reader is searching for by name.
+
+`0.2.3` leaves this sentence byte-identical, and so does the manifest's copy of it. That release
+changes shipped source for the first time since `0.2.0` — including both adapters that decide whether
+a tab is a conversation at all — but a field the dashboard locks is not where a bug-fix release should
+spend its three characters of headroom, so the sentence was reviewed, found still true, and left
+alone.
 
 ### Detailed description
 

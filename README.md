@@ -27,7 +27,7 @@ It is built so that every claim about it is provable by a command: see [Developm
 
 | Component | Version | Declared in |
 |-----------|---------|-------------|
-| This extension | `0.2.2` | `package.json`, `public/manifest.json` |
+| This extension | `0.2.3` | `package.json`, `public/manifest.json` |
 | HipCortex core it was measured against | `3.11.0` | every observation in [docs/PROTOCOL.md](./docs/PROTOCOL.md) |
 
 Re-measured 2026-09-20 rather than carried forward. The runtime answers its own version, and that
@@ -49,38 +49,45 @@ So a core later than `3.11.0` is not refused — it is *unmeasured*. Every claim
 `3.11.0`, and re-running the probes against a newer core is a task, not an assumption.
 
 One asymmetry is recorded here because it looks like drift and is not. The HipCortex source tree on
-this machine declares `3.13.0` in its `Cargo.toml`, while the binary actually running answers
-`3.11.0` — the source has moved ahead of the built server. A `3.13.0` server has therefore **not**
-been measured by anything in this repository, and the version row above keeps saying `3.11.0` for
-that reason. This repository is the perception layer and never builds or ships the core, so that is
-an observation about the machine, not a task in this tree.
+this machine declares `3.16.0` in its `Cargo.toml`, while the binary actually running answered
+`3.11.0` when these observations were taken and `3.12.0` during the session of 2026-09-23 — the
+source has moved ahead of the built server. A `3.16.0` server has therefore **not** been measured by
+anything in this repository, and the version row above keeps saying `3.11.0` for that reason. This
+repository is the perception layer and never builds or ships the core, so that is an observation
+about the machine, not a task in this tree.
 
-The published channels are a different matter, and one of them *is* part of that gap. Measured on
-2026-09-20, three of the core's four declaring surfaces agree with each other and with its latest
-release: `Cargo.toml`, `sdk/python/pyproject.toml` and the VS Code extension's `package.json` all
-declare `3.13.0`, and the `v3.13.0` release carries a wheel, four platform binaries and a `.vsix`
-under that same number. An earlier reading of the same manifest concluded that a published channel
-was mislabelled; that conclusion was wrong and stays withdrawn. What follows is a different fact
-rather than a revival of it.
+The published channels are a different matter, and they do not agree with each other. Re-measured on
+2026-09-23:
 
-The two channels those manifests publish to do not agree with each other. PyPI serves
-`hipcortex 3.13.0`. The npm package `hipcortex`, whose `repository.directory` is `sdk/typescript`,
-serves **`0.5.2`**, published 2026-07-20, while its own source declares `3.12.0`. The cause is not a
-label: the core's `Publish npm package` workflow builds a valid tarball on every release and then
-stops at `npm error code ENEEDAUTH`, because the registry token it publishes with is not present.
-Every run that workflow has made has failed — forty of them, back to 2026-05-20, which is as far
-back as the API returns — so the npm channel has been stale for two months and sits on a different
-version line than every other surface the core publishes. That is a defect in the core repository,
-which this repository neither builds nor publishes; it is recorded here only because *the published
-channels are aligned* was a claim this README used to make and no longer can.
+| Core surface | Says | Verdict |
+|---|---|---|
+| `Cargo.toml`, `VERSION`, `sdk/python/pyproject.toml`, `vscode-extension/package.json` | `3.16.0` | agree with each other |
+| PyPI `hipcortex` | `3.16.0`, uploaded 2026-09-22 | the wheel is current |
+| PyPI long description | *"HipCortex Python SDK (`v3.12.0`)"*, and `serverInfo` = `3.12.0` | **stale in the description**, four minors behind the wheel that carries it |
+| npm `hipcortex` | `0.5.2`, published 2026-07-20 | **stale by two months**, and on a line of its own |
+| `sdk/typescript/package.json` | `3.12.0` | four minors behind `Cargo.toml` |
+| the binary answering on port 3030 | `3.11.0`, later `3.12.0` | behind the source, and intermittently unreachable |
 
-What is stale on this machine is the install, not the label. The only VS Code extension present is
-`farmountain.hipcortex-memory-3.12.0`, and the server executable bundled inside it is 8,732,160
-bytes where the `v3.13.0` release publishes 8,739,840 — a different file, not a different label. The
-listener on port 3030 has been up since before that install, so it keeps answering the version it was
-started with. Replacing the payload and restarting that process is what would make the reply read
-`3.13.0`; nothing in this repository does either. A perception layer that rewrites and restarts the
-user's runtime to tidy its own health readout has the boundary backwards.
+An earlier reading of this manifest concluded that a published channel was mislabelled; that
+conclusion was wrong and stays withdrawn. The table above is a different fact rather than a revival
+of it: the versions are where the authors put them, and they are simply not equal.
+
+The npm channel is not merely late. The core's `Publish npm package` workflow builds a valid tarball
+on every release and then stops at `npm error code ENEEDAUTH`, because the registry token it
+publishes with is not present — forty failed runs, back to 2026-05-20, which is as far back as the
+API returns. That is a defect in the core repository and it cannot be repaired from here: the fix is
+a registry token, and a registry token is a secret this repository must never hold. That package is
+stale in its description as well as its version — its own README still advertises a `0.5.x` server
+matrix and a `0.5.7` VS Code extension.
+
+What is stale on this machine is the install, not the label. The listener on port 3030 has been up
+since before the current core was installed, so it keeps answering the version it was started with.
+Replacing that payload and restarting that process is what would make the reply read `3.16.0`;
+**nothing in this repository does either.** A perception layer that rewrites and restarts the user's
+runtime to tidy its own health readout has the boundary backwards. That listener was also
+intermittently unreachable during the session of 2026-09-23: two independent clients on this machine,
+`fetch` and PowerShell, failed and succeeded in the *same* rounds, so the flakiness belongs to the
+core rather than to either client. It was reported and it was not touched.
 
 ## Install
 
@@ -88,8 +95,8 @@ user's runtime to tidy its own health readout has the boundary backwards.
 Load unpacked → select `dist/`. This is the only install path that works today.
 
 > **Chrome Web Store — not yet listed.** The submission archive is built and attached to the
-> [`v0.2.2` release](https://github.com/farmountain/hipcortex_memory_chrome_extension/releases/tag/v0.2.2)
-> as `hipcortex-chrome-extension-v0.2.2.zip`. The listing's short description is the manifest's
+> [`v0.2.3` release](https://github.com/farmountain/hipcortex_memory_chrome_extension/releases/tag/v0.2.3)
+> as `hipcortex-chrome-extension-v0.2.3.zip`. The listing's short description is the manifest's
 > `description`, and it reads:
 >
 > > **Stop losing your AI conversations.** Keep ChatGPT, Claude, Grok, Gemini and DeepSeek chats in a
@@ -99,7 +106,9 @@ Load unpacked → select `dist/`. This is the only install path that works today
 > makes read-only after the first upload — so it was settled before submission rather than after.
 > `0.2.2` is the release that rewrote it: the sentence it replaced said *own* twice and named the
 > mechanism instead of the result, and **private** is the word that separates this from every other
-> tool that also reads a ChatGPT conversation. The full listing copy is in
+> tool that also reads a ChatGPT conversation. **`0.2.3` leaves that sentence byte-identical** — it is
+> the release that carries the capture and native-host fixes, and a field the dashboard locks is not
+> the place to spend a version. The full listing copy is in
 > [docs/STORE.md](./docs/STORE.md) §3.
 >
 > Uploading the archive is a manual step a maintainer performs; until
