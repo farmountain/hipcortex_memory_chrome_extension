@@ -645,6 +645,24 @@ manifest whose `allowed_origins` names `chrome-extension://eklnpdcephecmddelagba
 is not the extension they have. Chrome refuses the connection to the native host, and the error it
 reports names neither the key nor the ID nor this document.
 
+**It is not only a post-upload hazard, and it has already happened before the first upload.** The
+mismatch does not wait for step 4. It appears whenever the build a person has loaded is not the
+`dist/` build this repository derives its ID from, and loading the item from the dashboard in a
+profile that has ever loaded `dist/` is enough to produce it. Measured on a live profile, the
+extension Chrome was running reported `pjapbnibehgmgilenkgndfpfjkokikbl` while the host manifest
+named only `eklnpdcephecmddelagbablmeajoogkf`, and the connection test answered "Access to the
+specified native messaging host is forbidden" together with advice to start the core — which cannot
+help, because the refusal happens before the host process is ever started. The extension reports that
+as its own state (`host-forbidden`) rather than as a core that is not answering, and the two want
+opposite actions.
+
+**Both IDs can be allowed at once, so resolving this does not mean dropping the other one.**
+`npm run install:host -- --also-allow=<id>` may be passed more than once, and the manifest then lists
+each ID alongside the one derived from the `key`. A machine that loads `dist/` for development *and*
+installs from the store needs both entries, and allowing both is what makes the connection test pass
+in either — which is also why steps 5 and 6 are a replacement rather than an addition when the `key`
+is finally the store's.
+
 **Why not simply drop the field.** Without a `key`, an unpacked extension's ID is a hash of the folder
 it was loaded from, so it would differ per checkout and per machine, and
 `deriveExtensionId` returns `null` for a manifest that pins nothing — `npm run install:host` could

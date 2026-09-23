@@ -35,7 +35,16 @@ const openServers: Server[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    openServers.splice(0).map((server) => new Promise<void>((resolve) => server.close(() => resolve())))
+    openServers.splice(0).map(
+      (server) =>
+        new Promise<void>((resolve) => {
+          // One of these servers is deliberately silent: it accepts a connection and never answers,
+          // so `close()` alone would wait forever for a socket nobody is going to end and the suite
+          // would hang instead of failing. Drop the sockets, then close.
+          server.closeAllConnections();
+          server.close(() => resolve());
+        })
+    )
   );
 });
 
@@ -66,6 +75,24 @@ async function startCore(reply: { status: number; body: string }): Promise<{
   return { url: `http://127.0.0.1:${port}`, bodies, paths };
 }
 
+/**
+ * A loopback URL that is genuinely refused: bound an ephemeral port, then give it back.
+ *
+ * The obvious stand-in — a low port like 1 or 9 — does not work, and the way it fails is worth
+ * recording. Both are in the Fetch spec's bad-port list, so `fetch` refuses to dial them at all and
+ * rejects with `bad port` **without opening a socket**. The spec that used port 9 therefore never
+ * measured a stopped core; it measured a URL `fetch` declines to contact, which is why it could be
+ * satisfied by an assertion as weak as "the detail mentions the URL". Ports handed out by the
+ * operating system are never in that list, so a closed one produces the real `ECONNREFUSED`.
+ */
+async function refusedCoreUrl(): Promise<string> {
+  const server = createServer(() => {});
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return `http://127.0.0.1:${port}`;
+}
+
 describe("core health probe", () => {
   it("tells a probe apart from a capture body", () => {
     expect(isHealthRequest({ type: HEALTH_REQUEST_TYPE })).toBe(true);
@@ -91,12 +118,54 @@ describe("core health probe", () => {
     expect(reply).toMatchObject({ success: true, healthy: false, detail: "HTTP 503" });
   });
 
-  it("reports a stopped core as a state, naming the URL it tried", async () => {
-    const reply = await probeCore("http://127.0.0.1:9", 200);
+  it("reports a stopped core as a state, naming the URL and why it failed", async () => {
+    const url = await refusedCoreUrl();
+    const reply = await probeCore(url, 2000);
 
     expect(reply.success).toBe(false);
     expect(reply.healthy).toBe(false);
-    expect(String(reply.detail)).toContain("127.0.0.1:9");
+    expect(String(reply.detail)).toContain(url);
+    /**
+     * Naming the URL is not enough, and for a while it was all this test asked. `fetch` fails with
+     * `TypeError: fetch failed` and keeps the code that matters on `error.cause`, so `detail` used to
+     * read `… : fetch failed` — which satisfies a URL check, satisfies the extension's state mapping,
+     * and tells the user nothing about whether the core is missing or merely wedged. The extension's
+     * own fixtures were written against the better sentence all along (`tests/api/native.spec.ts` says
+     * `… connect ECONNREFUSED`); nothing compared the two, so the host's real reply was never held to
+     * it. Assert the cause, and assert the useless wrapper is gone.
+     */
+    expect(String(reply.detail)).toContain("ECONNREFUSED");
+    expect(String(reply.detail)).not.toContain("fetch failed");
+  });
+
+  it("tells a silent core apart from a stopped one instead of calling both 'fetch failed'", async () => {
+    // Accepts the connection and never replies: the core is up but wedged, which is a different
+    // situation from nothing listening and needs a different sentence.
+    const silent = createServer(() => {});
+    openServers.push(silent);
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const { port } = silent.address() as AddressInfo;
+
+    const reply = await probeCore(`http://127.0.0.1:${port}`, 150);
+
+    expect(reply.success).toBe(false);
+    expect(reply.healthy).toBe(false);
+    expect(String(reply.detail)).toContain("150ms");
+    expect(String(reply.detail)).toMatch(/did not answer/i);
+    expect(String(reply.detail)).not.toContain("ECONNREFUSED");
+    expect(String(reply.detail)).not.toContain("fetch failed");
+  });
+
+  it("still says something a URL cannot explain when the cause has no code", async () => {
+    // Port 9 is in the Fetch bad-port list: no socket is opened and the cause carries a message but
+    // no code, so this is the branch a reader of `cause.code` alone would still report as
+    // `fetch failed`. It is kept precisely because the old fixture used this port while claiming to
+    // test a stopped core.
+    const reply = await probeCore("http://127.0.0.1:9", 200);
+
+    expect(reply.success).toBe(false);
+    expect(String(reply.detail)).toContain("bad port");
+    expect(String(reply.detail)).not.toContain("fetch failed");
   });
 
   it("refuses a non-loopback probe rather than asking it", async () => {
@@ -220,9 +289,14 @@ describe("forwarding a capture to the core", () => {
   it("reports a core that is down as an answer, not as a crash", async () => {
     // This is the distinction G9.1 depends on: a host that dies leaves Chrome reporting a
     // disconnect, which the extension cannot tell apart from "host not installed".
-    const reply = await forwardToCore({ actor: "a", action: "b", target: "c" }, "http://127.0.0.1:1");
+    const url = await refusedCoreUrl();
+    const reply = await forwardToCore({ actor: "a", action: "b", target: "c" }, url, 2000);
     expect(reply.success).toBe(false);
     expect(String(reply.error)).toMatch(/not reachable/i);
+    // Same rule as the health probe: the sentence a failed capture shows the user has to say which
+    // failure it was. `fetch failed` is undici's wrapper, and only `error.cause` knows the rest.
+    expect(String(reply.error)).toContain("ECONNREFUSED");
+    expect(String(reply.error)).not.toContain("fetch failed");
   });
 
   it("reports a non-JSON reply instead of throwing", async () => {

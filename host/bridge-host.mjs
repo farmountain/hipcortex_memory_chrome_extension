@@ -112,6 +112,49 @@ export function createFrameReader() {
 }
 
 /**
+ * The reason a core request failed, named well enough to tell the two apart.
+ *
+ * `fetch` reports every connection failure as `TypeError: fetch failed` and puts the only fact that
+ * separates them on `error.cause`: `ECONNREFUSED` means nothing is listening, `ECONNRESET` means
+ * something was listening and the connection went away mid-request, and this host's own abort means
+ * the core took the request and never finished the reply. Those are a missing core and a wedged core,
+ * and a capture that silently reports both as `fetch failed` costs the reader the one fact they need.
+ *
+ * Measured, not assumed — twice over. A live run while the core was restarting reported
+ * `core not reachable … : fetch failed`, which reads as a broken bridge and sends the reader to the
+ * wrong repository. And the shape had to be dumped rather than guessed: a refusal arrives as
+ * `cause.code === "ECONNREFUSED"`, a timeout as a `DOMException` named `AbortError` with **no** cause,
+ * and a URL in the Fetch spec's bad-port list as a cause message of `bad port` with no code at all —
+ * so a helper that only read `cause.code` would still have said `fetch failed` for two of the three.
+ *
+ * This function states the failure and stops there. The advice that follows from it ("start
+ * HipCortex") belongs to `describeResult()` in `src/options.ts`, which already says it for the
+ * `core-unreachable` state; saying it here as well is how the user ended up reading the same
+ * instruction twice in one sentence.
+ */
+export function describeCoreFailure(error, timeoutMs) {
+  const name = error instanceof Error ? error.name : "";
+  const cause = error instanceof Error ? error.cause : undefined;
+  const isCause = typeof cause === "object" && cause !== null;
+  const causeName = isCause && typeof cause.name === "string" ? cause.name : "";
+  const causeCode = isCause && typeof cause.code === "string" ? cause.code : "";
+  const causeMessage = isCause && typeof cause.message === "string" ? cause.message : typeof cause === "string" ? cause : "";
+
+  // Our own timeout firing. The core accepted the request and never finished the reply, which is a
+  // core that is up and not answering rather than a core that is not there.
+  if (name === "AbortError" || name === "TimeoutError" || causeName === "AbortError" || causeName === "TimeoutError") {
+    return `no reply within ${timeoutMs}ms — the core accepted the request and did not answer`;
+  }
+
+  // The cause's own wording, verbatim: it names the code and the address (`connect ECONNREFUSED
+  // 127.0.0.1:3030`), and the extension's specs are already written against that shape.
+  if (causeMessage) return causeMessage;
+  if (causeCode) return causeCode;
+
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
  * Forward one add body to the core.
  *
  * Every failure returns `success: false` rather than throwing. Chrome treats a crashed host as a
@@ -151,8 +194,7 @@ export async function forwardToCore(body, coreUrl, timeoutMs = REQUEST_TIMEOUT_M
       };
     }
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return { success: false, error: `core not reachable at ${coreUrl}: ${reason}` };
+    return { success: false, error: `core not reachable at ${coreUrl}: ${describeCoreFailure(error, timeoutMs)}` };
   } finally {
     clearTimeout(timer);
   }
@@ -223,12 +265,11 @@ export async function probeCore(coreUrl, timeoutMs = REQUEST_TIMEOUT_MS) {
       detail: `HTTP ${response.status}`,
     };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
     return {
       success: false,
       healthy: false,
       core_url: coreUrl,
-      detail: `core not reachable at ${coreUrl}: ${reason}`,
+      detail: `core not reachable at ${coreUrl}: ${describeCoreFailure(error, timeoutMs)}`,
     };
   } finally {
     clearTimeout(timer);

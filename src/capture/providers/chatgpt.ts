@@ -19,11 +19,20 @@ import type { ExtractInput, ExtractResult, ProviderAdapter } from "./types.js";
 export const CHATGPT_HOSTS = ["chatgpt.com", "chat.openai.com"] as const;
 
 /**
- * A conversation URL path: `/c/<id>`, a share link, or a project-scoped `/g/<project>/c/<id>`.
- * A bare host is not a conversation, and matching one would make the adapter claim the landing
- * page — where extraction would then fail on every visit.
+ * A conversation URL path: `/c/<id>`, a share link, or a conversation scoped to a project or custom
+ * GPT — `/g/<segment>/c/<id>`, which is the shape the app gives a chat opened inside a project.
+ *
+ * The `g/<segment>/` prefix has to be optional *in the pattern*, not merely asserted by this
+ * comment. It was asserted by the comment alone once, so a pattern that accepted only `c|share` at
+ * the start of the path refused every project conversation while claiming to accept it — and the
+ * refusal reached the user as "this page is not a chat" on a page that was one. The case is in the
+ * spec below now, so this comment has something that can contradict it.
+ *
+ * A bare host is not a conversation, and matching one would make the adapter claim the landing page
+ * — where extraction would then fail on every visit. The project segment alone is not enough for
+ * the same reason: `/g/<segment>` is the project's home page and stays refused.
  */
-const CONVERSATION_PATH = /^\/(?:c|share)\/[^/]+/;
+const CONVERSATION_PATH = /^\/(?:g\/[^/]+\/)?(?:c|share)\/[^/]+/;
 
 function isChatGptHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -33,7 +42,9 @@ function isChatGptHost(hostname: string): boolean {
 export const chatgptAdapter: ProviderAdapter = {
   id: "chatgpt",
   displayName: "ChatGPT",
-  adapterVersion: "1.0.0",
+  // 1.1.0: the URL predicate changed — project-scoped conversations are claimed now, so a capture
+  // stamped 1.0.0 was made by an adapter that could not have read this page shape at all.
+  adapterVersion: "1.1.0",
   verifiedAt: "2025-01-15",
 
   /**

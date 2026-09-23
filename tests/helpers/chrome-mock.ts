@@ -186,6 +186,16 @@ export interface NativeHostOptions {
   lastErrorMessage?: string;
   /** The port opens, then disconnects without ever replying. */
   disconnectWithoutReply?: boolean;
+  /**
+   * The port opens, then disconnects reporting this as `runtime.lastError`.
+   *
+   * Chrome can refuse a native host at connect time *or* after handing back a port, and it reports
+   * both as the same bare message. A mock that can only express the first makes the second branch
+   * untestable, which is how a refusal came to be reported as a stopped core.
+   */
+  disconnectMessage?: string;
+  /** Set by `installNativeHost` so a port can write to the mock's `runtime.lastError`. */
+  reportLastError?: (message: string) => void;
 }
 
 /**
@@ -216,8 +226,11 @@ export function createInteractivePort(
     received,
     postMessage: vi.fn((message: unknown) => {
       received.push(message);
-      if (options.disconnectWithoutReply) {
+      if (options.disconnectWithoutReply || options.disconnectMessage !== undefined) {
         queueMicrotask(() => {
+          if (options.disconnectMessage !== undefined) {
+            options.reportLastError?.(options.disconnectMessage);
+          }
           for (const listener of disconnectListeners) listener();
         });
         return;
@@ -251,12 +264,20 @@ export function createInteractivePort(
  */
 export function installNativeHost(mock: ChromeMock, options: NativeHostOptions = {}): InteractiveNativePort[] {
   const ports: InteractiveNativePort[] = [];
+  // The port has no reference to the mock, but a disconnect refusal has to land in the mock's
+  // `runtime.lastError` for the transport to read it, so the write is handed to the port as a hook.
+  const withErrorReporting: NativeHostOptions = {
+    ...options,
+    reportLastError: (message: string) => {
+      mock.runtime.lastError = { message };
+    },
+  };
 
   mock.runtime.connectNative = vi.fn(() => {
     if (options.throwMessage !== undefined) {
       throw new Error(options.throwMessage);
     }
-    const port = createInteractivePort(options);
+    const port = createInteractivePort(withErrorReporting);
     ports.push(port);
     if (options.lastErrorMessage !== undefined) {
       mock.runtime.lastError = { message: options.lastErrorMessage };

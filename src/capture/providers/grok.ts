@@ -18,10 +18,22 @@ import type { ExtractInput, ExtractResult, ProviderAdapter } from "./types.js";
 export const GROK_HOSTS = ["grok.com"] as const;
 
 /**
- * A conversation URL path: `/chat/<id>`. The bare host is the composer with no conversation open,
- * so it is not claimed — matching it would fire the adapter on every visit and fail extraction.
+ * A conversation URL path: `/c/<id>`, and `/chat/<id>` which this adapter declared before the app
+ * moved conversations under the shorter segment.
+ *
+ * Both remain accepted because both are a conversation-id-bearing path: dropping `/chat/` would
+ * refuse a URL this adapter already claimed, and the cost of accepting it is a page shape that
+ * fails extraction loudly rather than one that captures something wrong. What is *not* accepted is a
+ * path with no id at all — the bare host is the composer with no conversation open, and `/chat`
+ * alone is the same page, so claiming either would fire the adapter on every visit and fail
+ * extraction each time.
+ *
+ * The `/c/` shape was added after a real URL from the app was checked against this predicate and
+ * refused. The declared `/chat/` shape had been asserted only against fixtures built from the same
+ * belief as the pattern, so the two agreed with each other and neither had been compared to the
+ * page. The case below is the comparison.
  */
-const CONVERSATION_PATH = /^\/chat\/[^/]+/;
+const CONVERSATION_PATH = /^\/(?:c|chat)\/[^/]+/;
 
 function isGrokHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -31,7 +43,9 @@ function isGrokHost(hostname: string): boolean {
 export const grokAdapter: ProviderAdapter = {
   id: "grok",
   displayName: "Grok",
-  adapterVersion: "1.0.0",
+  // 1.1.0: the URL predicate changed to claim `/c/<id>`, which is the shape the app serves now, so
+  // a capture stamped 1.0.0 came from an adapter that refused that page rather than one that read it.
+  adapterVersion: "1.1.0",
   verifiedAt: "2026-09-13",
 
   /**

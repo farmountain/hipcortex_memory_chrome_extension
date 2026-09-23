@@ -54,6 +54,22 @@ describe("ChatGPT URL matching — G1.2", () => {
     }
   });
 
+  it("matches a conversation scoped to a project or a custom GPT", () => {
+    // The shape the app gives a chat opened inside a project or a custom GPT. This is a reported
+    // failure rather than a hypothetical: the pattern used to accept only `c|share` at the start of
+    // the path, so these URLs were refused by a rule the adapter's own comment said accepted them.
+    for (const host of CHATGPT_HOSTS) {
+      expect(
+        chatgptAdapter.matches(`https://${host}/g/g-p-redacted-project/c/redacted-conversation`),
+        host
+      ).toBe(true);
+      expect(
+        chatgptAdapter.matches(`https://${host}/g/redacted-gpt/c/redacted-conversation`),
+        host
+      ).toBe(true);
+    }
+  });
+
   it("matches a subdomain of a declared host", () => {
     expect(chatgptAdapter.matches("https://chat.openai.com/c/redacted-conversation")).toBe(true);
     expect(chatgptAdapter.matches("https://www.chatgpt.com/c/redacted-conversation")).toBe(true);
@@ -68,6 +84,15 @@ describe("ChatGPT URL matching — G1.2", () => {
     // produce an empty conversation from a page that merely shares the hostname.
     expect(chatgptAdapter.matches("https://chatgpt.com/")).toBe(false);
     expect(chatgptAdapter.matches("https://chatgpt.com/settings")).toBe(false);
+  });
+
+  it("does not match a project's own page, where no conversation is open", () => {
+    // `/g/<segment>` is the project's home, not a conversation. This is the page the optional prefix
+    // in the pattern would swallow if it ever became unconditional, and it is the one that would
+    // then fail extraction on every visit.
+    expect(chatgptAdapter.matches("https://chatgpt.com/g/g-p-redacted-project")).toBe(false);
+    expect(chatgptAdapter.matches("https://chatgpt.com/g/g-p-redacted-project/project")).toBe(false);
+    expect(chatgptAdapter.matches("https://chatgpt.com/g/redacted-gpt")).toBe(false);
   });
 
   it("does not match a lookalike host or a non-http scheme", () => {

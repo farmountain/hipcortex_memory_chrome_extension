@@ -253,9 +253,23 @@ async function explainUnreachable(pageUrl: string, err: unknown): Promise<Messag
     );
   }
 
+  /**
+   * Watched *and* granted, and the tab still would not answer. That is not "a site this extension does
+   * not read" — reaching this line is itself proof that it does read the site, and that the browser is
+   * letting this build run there. The one cause left is that no content script has ever run in this
+   * tab, because the tab was opened before the extension was installed, or before this site was
+   * allowed, and neither of those retroactively injects into a page that is already loaded.
+   *
+   * The sentence the user is shown was always roughly right and is kept: reloading is the fix. What
+   * was wrong was the code beside it. `PAGE_NOT_WATCHED` asserts the site is unread, its own contract
+   * says its message must not suggest a retry, and it is a state the user cannot act on at all — so the
+   * one string that did have an action was filed under the code that means "there is nothing to do
+   * here". A user asked to fix this gets the code that says the page is read but not yet running the
+   * extension, which is both true and actionable (G1.12).
+   */
   return conversationFailure(
-    "PAGE_NOT_WATCHED",
-    `That page did not accept the request (${detail}). Reload it and try again.`,
+    "TAB_UNREACHABLE",
+    `${originLabel(allowPattern ?? origin)} is a site HipCortex reads, but nothing is running in this tab to answer for it — the tab was open before HipCortex was installed, or before that site was allowed. Reload the page and try again. (${detail})`,
     { url: pageUrl }
   );
 }
@@ -775,9 +789,20 @@ chrome.runtime.onMessage.addListener(
             }
 
             if (reply === undefined || typeof reply.status !== "string") {
+              /**
+               * A listener answered nothing, which is not the same as no listener. The rejection path
+               * above is a tab with no content script at all; this path is a content script that runs
+               * and does not recognise the message, so every listener returns `false` and Chrome
+               * resolves the call with `undefined` instead of rejecting it. The case that produces it
+               * in practice is the one this path was written beside: a tab opened before this build
+               * was installed, whose content script predates the flush request. Reaching here is proof
+               * the site is read — the try above would have rejected otherwise — so the code has to be
+               * the one whose contract is "reload", and `PAGE_NOT_WATCHED` is the one whose contract
+               * forbids suggesting a retry (see `CONVERSATION_CAPTURE_CODES`).
+               */
               sendResponse(
                 conversationFailure(
-                  "PAGE_NOT_WATCHED",
+                  "TAB_UNREACHABLE",
                   "That page did not answer. Reload it and try again."
                 )
               );

@@ -198,15 +198,28 @@ export function registryKeysFor(browser) {
  * The host manifest Chrome validates.
  *
  * `allowed_origins` is the only reason this file exists rather than Chrome accepting any host: it
- * binds the host to one extension ID, so another extension cannot reuse a registered HipCortex
- * host to write into the user's memory. Getting the ID wrong produces a host that appears
- * installed and is nonetheless unreachable, which is why the ID is validated before anything is
- * written.
+ * binds the host to named extension IDs, so another extension cannot reuse a registered HipCortex
+ * host to write into the user's memory. Getting an ID wrong produces a host that appears installed
+ * and is nonetheless unreachable, which is why every ID is validated before anything is written.
+ *
+ * It is a **list**, and that matters to one product with two IDs. A build loaded from `dist/` is
+ * identified by the `key` pinned in its manifest; a build installed from the Chrome Web Store is
+ * identified by the ID the store assigned, because the store refuses a package that carries a `key`.
+ * One of those is the value derived here, and the other is a fact only the user's browser knows — so
+ * it is passed in, and both are allowed. Naming only one produces exactly the refusal this parameter
+ * removes: Chrome declining to start a host it has registered, reporting it as "forbidden", and
+ * naming neither the ID nor the reason.
+ *
+ * @param {{ hostPath: string, extensionId: string, additionalExtensionIds?: string[] }} options
  */
-export function buildManifest({ hostPath, extensionId }) {
-  if (!isValidExtensionId(extensionId)) {
+export function buildManifest({ hostPath, extensionId, additionalExtensionIds = [] }) {
+  // Deduplicated: the derived ID is frequently passed again by a user who does not know which of the
+  // two they already have, and repeating an origin is noise in a file whose whole job is to be read.
+  const ids = [...new Set([extensionId, ...additionalExtensionIds])];
+  const invalid = ids.filter((id) => !isValidExtensionId(id));
+  if (invalid.length > 0) {
     throw new Error(
-      `extension id must be 32 characters in a-p (received ${JSON.stringify(extensionId)}); ` +
+      `extension id must be 32 characters in a-p (received ${JSON.stringify(invalid[0])}); ` +
         "find it at chrome://extensions with Developer mode enabled"
     );
   }
@@ -216,7 +229,7 @@ export function buildManifest({ hostPath, extensionId }) {
     description: HOST_DESCRIPTION,
     path: hostPath,
     type: "stdio",
-    allowed_origins: [`chrome-extension://${extensionId}/`],
+    allowed_origins: ids.map((id) => `chrome-extension://${id}/`),
   };
 }
 
@@ -244,14 +257,23 @@ export function buildWindowsLauncher({ nodePath, hostPath, coreUrl = undefined }
 }
 
 export function parseArgs(argv) {
-  const options = { browsers: [], dryRun: false, uninstall: false, extensionId: undefined, coreUrl: undefined };
+  const options = {
+    browsers: [],
+    dryRun: false,
+    uninstall: false,
+    extensionId: undefined,
+    additionalExtensionIds: [],
+    coreUrl: undefined,
+  };
 
   for (const arg of argv) {
     if (arg === "--uninstall") options.uninstall = true;
     else if (arg === "--dry-run") options.dryRun = true;
     else if (arg.startsWith("--browser=")) options.browsers.push(arg.slice("--browser=".length));
     else if (arg.startsWith("--extension-id=")) options.extensionId = arg.slice("--extension-id=".length).trim();
-    else if (arg.startsWith("--core-url=")) options.coreUrl = arg.slice("--core-url=".length).trim();
+    else if (arg.startsWith("--also-allow=")) {
+      options.additionalExtensionIds.push(arg.slice("--also-allow=".length).trim());
+    } else if (arg.startsWith("--core-url=")) options.coreUrl = arg.slice("--core-url=".length).trim();
     else if (arg === "--help" || arg === "-h") options.help = true;
     else throw new Error(`unrecognised argument: ${arg}`);
   }
@@ -280,6 +302,7 @@ export function parseArgs(argv) {
  * @param {string} options.home
  * @param {string[]} options.browsers
  * @param {string} options.extensionId
+ * @param {string[]} [options.additionalExtensionIds] extra IDs to allow alongside the primary one
  * @param {string} [options.coreUrl] written into the launcher only when given
  * @param {string} options.nodePath
  * @returns {{
@@ -292,7 +315,16 @@ export function parseArgs(argv) {
  *   targets: Array<{ browser: string, kind: string, manifestPath: string, registryKey?: string }>,
  * }}
  */
-export function planInstall({ platform, env, home, browsers, extensionId, coreUrl, nodePath }) {
+export function planInstall({
+  platform,
+  env,
+  home,
+  browsers,
+  extensionId,
+  additionalExtensionIds = [],
+  coreUrl,
+  nodePath,
+}) {
   const join = joinerFor(platform).join;
   const installDir = installDirFor({ platform, env, home });
   const hostPath = join(installDir, "bridge-host.mjs");
@@ -301,7 +333,7 @@ export function planInstall({ platform, env, home, browsers, extensionId, coreUr
   const launcherPath = usesLauncher ? join(installDir, "bridge-host.cmd") : null;
   const manifestTarget = launcherPath ?? hostPath;
 
-  const manifest = buildManifest({ hostPath: manifestTarget, extensionId });
+  const manifest = buildManifest({ hostPath: manifestTarget, extensionId, additionalExtensionIds });
 
   const targets = browsers.map((browser) => {
     if (platform === "win32") {
@@ -370,6 +402,11 @@ function usage() {
     "Options:",
     `  --extension-id=<id>   32 chars, a-p. Default: derived from the \`key\` in public/manifest.json`,
     `                         (${defaultExtensionId() ?? "unavailable — pass it explicitly"})`,
+    "  --also-allow=<id>     An extra extension ID to allow alongside the one above. Repeatable.",
+    "                        A build loaded from dist/ and a build installed from the Chrome Web",
+    "                        Store have different IDs, because the store refuses a manifest that",
+    "                        carries a `key`. Passing the store item's ID here lets one registered",
+    "                        host serve both, instead of one of them hitting \"forbidden\".",
     `  --browser=<name>      ${BROWSERS.join(" | ")}. Repeatable. Default: all.`,
     "  --core-url=<url>      Loopback core base URL. Default: http://127.0.0.1:3030",
     "  --dry-run             Print the plan and write nothing.",
@@ -405,6 +442,7 @@ function main() {
     home: homedir(),
     browsers: options.browsers,
     extensionId: extensionId ?? "",
+    additionalExtensionIds: options.additionalExtensionIds,
     coreUrl: options.coreUrl,
     nodePath: process.execPath,
   });

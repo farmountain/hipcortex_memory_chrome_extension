@@ -280,8 +280,18 @@ export interface HealthStatus {
  * restart and no amount of checking will help. `core-unreachable` means the install is complete and
  * the process on the other end is not answering. A surface that renders both the same way is not
  * reporting the state, it is guessing at it (G9.1).
+ *
+ * `host-forbidden` is the third, and it is not a variety of `core-unreachable`. Chrome refuses to
+ * *launch* a registered host when the calling extension's origin is absent from that host manifest's
+ * `allowed_origins`, and it reports the refusal as "Access to the specified native messaging host is
+ * forbidden." Starting the core cannot change it, so the advice that ends `core-unreachable` has no
+ * possible outcome here — the same defect G9.2 names, surviving in the one state that was still
+ * collapsing into its neighbour. The cause is one product with two extension IDs: a build loaded from
+ * `dist/` is identified by the manifest's pinned `key`, a build installed from the store by the ID the
+ * store assigned, and `allowed_origins` can only name what it is told. The action is therefore a
+ * re-registration, and the sentence has to name the ID for the user to have one.
  */
-export type ConnectionState = "healthy" | "host-not-registered" | "core-unreachable";
+export type ConnectionState = "healthy" | "host-not-registered" | "host-forbidden" | "core-unreachable";
 
 /**
  * The reply to `HEALTH_CHECK`.
@@ -375,6 +385,13 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
  * - `NO_ACTIVE_TAB` — nothing to capture. Nothing to do.
  * - `PAGE_NOT_WATCHED` — the page the user is on is not a site this extension reads. Changing that is
  *   not the user's to do, so the message names the situation instead of suggesting a retry.
+ * - `TAB_UNREACHABLE` — it *is* a site this extension reads and the browser is letting this build run
+ *   there, but nothing answered in that tab. The one cause left is that no content script has ever
+ *   run in it, because the tab was open before the extension was installed or before the site was
+ *   allowed. Reloading is the fix, which is exactly why this is not `PAGE_NOT_WATCHED`: that code
+ *   asserts the site is unread, its message must not suggest a retry, and reaching this point is proof
+ *   the assertion is false. The two used to be one code, so the honest sentence ("reload") was
+ *   attached to the dishonest claim ("this extension does not read this site").
  * - `SITE_ACCESS_DENIED` — it *is* a site this extension reads, and the browser has not let the
  *   extension run there. The fix is a grant, so the message points at it.
  * - `EXTRACTION_FAILED` — the page is watched and reachable and its DOM could not be read. This is
@@ -386,6 +403,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 export const CONVERSATION_CAPTURE_CODES = [
   "NO_ACTIVE_TAB",
   "PAGE_NOT_WATCHED",
+  "TAB_UNREACHABLE",
   "SITE_ACCESS_DENIED",
   "EXTRACTION_FAILED",
   "NOT_ACKNOWLEDGED",

@@ -198,6 +198,23 @@ function describeResult(report: HealthReport | undefined, error: string | undefi
 
   const status = health?.status ? `${health.status} — ` : "";
 
+  /**
+   * Chrome's refusal to start the registered host, which is neither "install it" nor "start it". Both
+   * of those are already the endings offered by the two branches around this one, and neither can work
+   * here: the registration exists, and the host process was never launched, so there is nothing to
+   * start. The distinguishing fact is an extension ID, and naming the thing to compare is the only way
+   * this state becomes actionable — the user cannot see why a registered host refuses them.
+   */
+  if (health?.connection === "host-forbidden") {
+    return [
+      `Host refused: ${status}tried ${tried} (${mode}). ${
+        error ??
+        "Chrome would not start the registered HipCortex host for this extension. Its allowed_origins names a different extension ID — loading from dist/ and installing from the store produce different IDs, and the host can only allow the ones it is told. Run \"npm run install:host\" again for the build you have loaded, then reload the extension. Restarting the core cannot change this."
+      }`,
+      false,
+    ];
+  }
+
   if (health?.connection === "core-unreachable") {
     return [
       `Installed but not running: ${status}tried ${tried} (${mode}). ${

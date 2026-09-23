@@ -31,6 +31,16 @@ const CONSUMER: ExtensionSettings = { ...DEFAULT_SETTINGS, transportMode: "consu
 const HOST_MISSING: NativeHostOptions = {
   lastErrorMessage: "Specified native messaging host not found.",
 };
+/**
+ * The state a store-installed build lands in while the host manifest names the unpacked build's ID.
+ *
+ * Chrome refuses to launch the host and says so in a message that names neither the ID nor the
+ * reason, which is why this is a fixture here at all: the words are the entire signal, so the words
+ * are what the transport has to classify.
+ */
+const HOST_FORBIDDEN: NativeHostOptions = {
+  lastErrorMessage: "Access to the specified native messaging host is forbidden.",
+};
 const CORE_UP: NativeHostOptions = {
   reply: { success: true, healthy: true, core_url: CORE_URL },
 };
@@ -131,6 +141,22 @@ describe("connection states on the options page", () => {
     expect(statusClass()).toContain("err");
   });
 
+  it("reports a registered host that refuses this build as its own state, not as a stopped core", async () => {
+    await boot();
+    await arm(HOST_FORBIDDEN);
+
+    testConnection();
+    await settle();
+
+    // The same defect as the one this file was written for, in the state that was still collapsing:
+    // the host process was never started, so "start HipCortex" is advice with no possible outcome.
+    expect(textOf("status")).toContain("Host refused");
+    expect(statusClass()).toContain("err");
+    // The cause is a mismatched extension ID, and the user cannot see that unless it is named.
+    expect(textOf("status")).toContain("allowed_origins");
+    expect(textOf("status")).not.toContain("Start HipCortex");
+  });
+
   it("never collapses the two failure states into one verdict", async () => {
     await boot();
 
@@ -173,18 +199,18 @@ describe("connection states on the options page", () => {
     expect(notInstalled).not.toContain("Check that HipCortex is running");
   });
 
-  it("keeps the three states distinguishable by the text alone, with no class or colour consulted", async () => {
+  it("keeps the four states distinguishable by the text alone, with no class or colour consulted", async () => {
     await boot();
     const verdicts: string[] = [];
 
-    for (const options of [CORE_UP, HOST_MISSING, CORE_DOWN]) {
+    for (const options of [CORE_UP, HOST_MISSING, HOST_FORBIDDEN, CORE_DOWN]) {
       await arm(options);
       testConnection();
       await settle();
       verdicts.push(textOf("status").slice(0, 40));
     }
 
-    expect(new Set(verdicts).size).toBe(3);
+    expect(new Set(verdicts).size).toBe(4);
   });
 
   it("reaches the same connected state whether the host was present from the start or installed later", async () => {

@@ -295,7 +295,39 @@ describe("every way a manual capture can fail is typed and explained — G1.12",
 
     const { response } = await send({ type: "CAPTURE_ACTIVE_TAB" });
 
+    /**
+     * Watched **and** granted, and the tab still did not answer — so neither of the two states above
+     * is true, and asserting only `not.toBe("SITE_ACCESS_DENIED")` was how this case spent a long time
+     * being answered by a code that says the opposite of what is known here. Reaching this line is
+     * itself proof that the extension reads this site, which makes `PAGE_NOT_WATCHED` a false
+     * statement rather than an approximate one, and its contract says it must not suggest a retry —
+     * while reloading is exactly the fix. The negative assertion is kept, and the positive one is the
+     * test that was missing.
+     */
     expect(report(response).code).not.toBe("SITE_ACCESS_DENIED");
+    expect(report(response).code).toBe("TAB_UNREACHABLE");
+    expect(String(report(response).detail)).toContain("chatgpt.com");
+    expect(String(report(response).detail)).toMatch(/reload/i);
+    expect(String(report(response).detail)).not.toContain("not a conversation on a site this extension reads");
+  });
+
+  it("keeps the unread site and the not-yet-running tab distinguishable", async () => {
+    // The two must not collapse: one is the user's to fix and one is not, and a surface that reads the
+    // code to decide which sentence to show gets the same words for both if they share one code.
+    const unread = await workerWith(undefined, { tabs: { active: { id: 7, url: "https://example.com/chat" } } });
+    unread.mock.tabs.sendMessage.mockRejectedValue(new Error("Could not establish connection."));
+    const unreadAnswer = await unread.send({ type: "CAPTURE_ACTIVE_TAB" });
+
+    const granted = await workerWith(undefined, {
+      tabs: { active: { id: 7, url: CHATGPT_URL } },
+      permissions: { contains: () => false, granted: ["https://chatgpt.com/*"] },
+    });
+    granted.mock.tabs.sendMessage.mockRejectedValue(new Error("Could not establish connection."));
+    const grantedAnswer = await granted.send({ type: "CAPTURE_ACTIVE_TAB" });
+
+    expect(report(unreadAnswer.response).code).toBe("PAGE_NOT_WATCHED");
+    expect(report(grantedAnswer.response).code).toBe("TAB_UNREACHABLE");
+    expect(report(unreadAnswer.response).code).not.toBe(report(grantedAnswer.response).code);
   });
 
   it("carries an unwatched answer from the page itself", async () => {
@@ -305,6 +337,27 @@ describe("every way a manual capture can fail is typed and explained — G1.12",
 
     expect(report(response).code).toBe("PAGE_NOT_WATCHED");
     expect(report(response).captured).toBe(false);
+  });
+
+  it("blames the tab, not the site, when a watching content script answers nothing", async () => {
+    /**
+     * The third way a tab stays silent, and the one no test reached. A tab with no content script
+     * *rejects* the call and is caught above; a tab whose content script predates the flush request
+     * has listeners that all return `false` for it, and Chrome resolves the call with `undefined`
+     * instead of rejecting. The site is read in both cases, so `PAGE_NOT_WATCHED` is false here for
+     * the same reason it is false in the rejection case — and its contract forbids suggesting the
+     * retry that reloading is. The negative assertion is the one that keeps this from drifting back.
+     */
+    const { send } = await workerWith(undefined);
+
+    const { response } = await send({ type: "CAPTURE_ACTIVE_TAB" });
+
+    expect(report(response).code).toBe("TAB_UNREACHABLE");
+    expect(report(response).captured).toBe(false);
+    expect(String(report(response).detail)).toMatch(/reload/i);
+    expect(String(report(response).detail)).not.toContain(
+      "not a conversation on a site this extension reads"
+    );
   });
 
   it("passes the adapter's typed extraction failure through to the surface", async () => {
@@ -334,8 +387,15 @@ describe("every way a manual capture can fail is typed and explained — G1.12",
 
     const { response } = await send({ type: "CAPTURE_ACTIVE_TAB" });
 
-    // `sendMessage` resolving to undefined is a page that neither answered nor threw. It must not
-    // become silence at the surface.
+    /**
+     * `sendMessage` resolving to undefined is a page that neither answered nor threw. It must not
+     * become silence at the surface.
+     *
+     * This pins the invariant and nothing more. `typeof code === "string"` is satisfied by every code
+     * in the union, which is how the wrong one survived here for the life of the branch: the case
+     * above names the code that belongs to it, and this one stays because "never silent" is a
+     * separate promise from "says the true thing".
+     */
     expect(response.success).toBe(false);
     expect(typeof report(response).code).toBe("string");
     expect(String(report(response).detail).length).toBeGreaterThan(0);

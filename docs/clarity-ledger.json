@@ -12,7 +12,7 @@
     { "stage": "validation-planning", "entries": ["Q3", "Q12", "Q13", "Q22", "Q23", "Q24", "Q25", "Q26", "Q27", "Q28", "Q29", "Q30", "Q35", "Q37", "Q38", "Q40", "Q41", "Q42", "Q44"] },
     { "stage": "unknowns", "entries": ["Q4", "Q5", "Q11", "Q20", "Q21", "Q45", "Q46"] },
     { "stage": "planning", "entries": ["Q6", "Q9", "Q18", "Q43"] },
-    { "stage": "react-iterations", "entries": ["Q7", "Q8", "Q10", "Q16", "Q17", "Q31", "Q32", "Q33", "Q34", "Q36", "Q39"] }
+    { "stage": "react-iterations", "entries": ["Q7", "Q8", "Q10", "Q16", "Q17", "Q31", "Q32", "Q33", "Q34", "Q36", "Q39", "Q47"] }
   ],
   "questions": [
     {
@@ -1012,6 +1012,32 @@
       ],
       "exitCondition": "The core repository's maintainer supplies the registry token the publish workflow reads, or publishes sdk/typescript by hand, after which npm serves a version matching sdk/typescript/package.json. That is a credentialed write to a third-party registry in another repository, so it is a person's step and this repository only records it; the fact is also carried in README.md so that a reader does not have to find this ledger to meet it.",
       "doesNotEstablish": "That the absent token is the only thing wrong. The tarball builds, the version it carries is the one the source declares, and the failure is authentication - but a workflow run stops at the first failing step, so nothing downstream of the publish has been exercised, and a repaired token could still meet a rejected publish for a reason no run has reached yet."
+    },
+    {
+      "id": "Q47",
+      "stage": "react-iterations",
+      "critical": true,
+      "question": "A capture of a provider page failed as PAGE_NOT_WATCHED, which asserts the site is one this extension does not read. The page was a conversation on a site it does read. Which of the causes that produce that assertion actually produced it?",
+      "state": "self-resolved",
+      "attempts": 2,
+      "artifactsTried": [
+        "the six provider URLs, supplied by the user as the pages being captured - the ChatGPT one is a project conversation, /g/<project>/c/<id>, rather than the /c/<id> the adapter's own comment described",
+        "src/capture/providers/chatgpt.ts - CONVERSATION_PATH accepted only `c|share` at the start of the path while the comment directly above it claimed `/g/<project>/c/<id>` was a conversation URL, so the comment and the code disagreed and nothing compared either to the app",
+        "src/capture/providers/grok.ts - CONVERSATION_PATH accepted `/chat/<id>`, and the real URL is `/c/<id>`, so this adapter refused its own provider's pages too",
+        "tests/helpers/adapter-contract.ts - every URL case in the shared contract is built from the single `conversationUrl` each provider spec declares, which for two providers was a URL of the same shape as the pattern, so the fixture and the predicate agreed with each other rather than with the app",
+        "src/background.ts - the fall-through that reported PAGE_NOT_WATCHED is reached only after the origin has been resolved as one this build reads, so the assertion its message made was already false when it was made"
+      ],
+      "evidence": [
+        "$ node .scratch/match-six.mjs -> 5/6 of the user's real URLs claimed, chatgpt refusing the project URL and grok refusing its conversation URL; 6/6 after the fix",
+        "src/capture/providers/chatgpt.ts -> CONVERSATION_PATH accepts an optional `g/<segment>/` before `c|share`, and the project's own page /g/<project> is still refused",
+        "src/capture/providers/grok.ts -> CONVERSATION_PATH accepts `c|chat`, with `https://grok.com/c` and `https://grok.com/chat/` still refused",
+        "tests/capture/providers/grok.spec.ts -> 30 tests, up from 27, the new three pinning the query-string case, the /c/ shape and the id-less refusals",
+        "tests/capture/providers/chatgpt.spec.ts -> 34 tests, the new two looping over both declared hosts for the project shapes and asserting the project home page is still refused",
+        "$ npx vitest run tests/capture/providers tests/quality/providers.spec.ts -> Test Files 7 passed (7) / Tests 160 passed (160)",
+        "$ npm run verify -> Test Files 61 passed (61) / Tests 971 passed (971), then the build wrote dist/content.js and copied assets"
+      ],
+      "resolution": "Two of the six providers refused the pages they exist to read, and both refusals were invisible because each adapter's URL cases were built from the same belief as its pattern. ChatGPT described project conversations in its comment and did not accept them in its regex; Grok declared `/chat/<id>` while the app serves `/c/<id>`. The shared contract then re-ran the pattern's own assumption for every provider, so a green suite was evidence that the fixtures agreed with the code and not that either matched a page. Both patterns now accept the shape the app actually serves, each keeps the shape it accepted before so no URL is refused that used to be claimed, and the project home page and the id-less segments stay refused so the fail-closed property is unchanged. The reported code was a second defect rather than the first: PAGE_NOT_WATCHED is reached only after the origin has been resolved as one this build reads, so its message asserted something the code had already disproved, and the honest code for a granted site with nothing answering in the tab is TAB_UNREACHABLE.",
+      "doesNotEstablish": "That the other three providers are correct. Their patterns were checked against the one URL the user supplied and nothing else, so a second conversation shape any of them serves is still unverified, and the shared contract still derives its URL cases from one declared URL per provider, which is the property that let this survive. It also does not establish that the four element ladders read today's DOM: no live provider page was opened in this session, and the fixtures remain shaped to the declared ladders rather than recorded from the sites."
     }
   ]
 }

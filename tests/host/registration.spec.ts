@@ -78,6 +78,43 @@ describe("the host manifest", () => {
     expect(() => buildManifest({ hostPath: "/x", extensionId: "nope" })).toThrow(/32 characters in a-p/);
   });
 
+  it("allows an additional extension id, so one host can serve the store build and the unpacked one", () => {
+    /**
+     * The two builds are genuinely different products to Chrome: `npm run package` strips `key`, so a
+     * store install is identified by the ID the store assigned, which no local derivation can know.
+     * Allowing only the derived one registers a host that appears installed and refuses the extension
+     * the user is actually running — Chrome reports it as "forbidden" and names neither the ID nor the
+     * reason. This parameter is what makes that state avoidable instead of merely reportable.
+     */
+    const STORE_ID = "pjapbnibehgmgilenkgndfpfjkokikbl";
+    const manifest = buildManifest({
+      hostPath: "/x/bridge-host.mjs",
+      extensionId: VALID_ID,
+      additionalExtensionIds: [STORE_ID],
+    });
+
+    expect(manifest.allowed_origins).toEqual([
+      `chrome-extension://${VALID_ID}/`,
+      `chrome-extension://${STORE_ID}/`,
+    ]);
+  });
+
+  it("lists each origin once, because a repeated origin is noise in a file read by hand", () => {
+    const manifest = buildManifest({
+      hostPath: "/x",
+      extensionId: VALID_ID,
+      additionalExtensionIds: [VALID_ID, VALID_ID],
+    });
+
+    expect(manifest.allowed_origins).toEqual([`chrome-extension://${VALID_ID}/`]);
+  });
+
+  it("validates an additional id too, because a malformed origin is silently ignored by Chrome", () => {
+    expect(() =>
+      buildManifest({ hostPath: "/x", extensionId: VALID_ID, additionalExtensionIds: ["too-short"] })
+    ).toThrow(/32 characters in a-p/);
+  });
+
   it("names the host the native transport actually connects to", () => {
     // src/api/transport/native.ts hard-codes NATIVE_HOST; a mismatch here is a host that installs
     // perfectly and is never found.
@@ -270,6 +307,37 @@ describe("the install plan", () => {
 
   it("defaults to every supported browser when none is chosen", () => {
     expect(parseArgs([`--extension-id=${VALID_ID}`]).browsers).toEqual([...BROWSERS]);
+  });
+
+  it("collects repeated --also-allow flags instead of keeping only the last", () => {
+    // A user reconciling a store build and an unpacked one passes both; keeping one silently
+    // reinstates the exact "forbidden" refusal the flag was added to end.
+    const parsed = parseArgs([
+      `--extension-id=${VALID_ID}`,
+      "--also-allow=pjapbnibehgmgilenkgndfpfjkokikbl",
+      "--also-allow=abcdefghijklmnopabcdefghijklmnop",
+    ]);
+
+    expect(parsed.additionalExtensionIds).toEqual([
+      "pjapbnibehgmgilenkgndfpfjkokikbl",
+      "abcdefghijklmnopabcdefghijklmnop",
+    ]);
+  });
+
+  it("carries the extra origins through to the manifest the plan writes", () => {
+    const store = "pjapbnibehgmgilenkgndfpfjkokikbl";
+    const plan = planInstall({
+      ...base,
+      platform: "win32",
+      home: WIN_HOME,
+      env: { LOCALAPPDATA: WIN_LOCAL_APPDATA },
+      additionalExtensionIds: [store],
+    });
+
+    expect(plan.manifest.allowed_origins).toEqual([
+      `chrome-extension://${VALID_ID}/`,
+      `chrome-extension://${store}/`,
+    ]);
   });
 
   it("rejects an unknown flag or browser instead of quietly ignoring it", () => {

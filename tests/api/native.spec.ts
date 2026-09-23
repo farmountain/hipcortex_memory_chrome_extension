@@ -172,9 +172,59 @@ describe("NativeTransport.health()", () => {
       connection: "host-not-registered",
     });
   });
+
+  it("reports a host Chrome refused to launch as forbidden, not as a stopped core", async () => {
+    const mock = installChromeMock();
+    installNativeHost(mock, {
+      throwMessage: "Access to the specified native messaging host is forbidden.",
+    });
+
+    const health = await new NativeTransport().health();
+
+    // Not `core-unreachable`: the host process was never started, so "start the core" is advice with no
+    // possible outcome — the defect G9.2 exists to prevent, in the one state still collapsing into its
+    // neighbour. Not `host-not-registered` either: the registration is present and being rejected.
+    expect(health.connection).toBe("host-forbidden");
+    expect(health.healthy).toBe(false);
+    expect(health.status).toContain("forbidden");
+    expect(health.status).toContain("never started");
+  });
+
+  it("reports the same refusal when it arrives on the disconnect instead of the connect", async () => {
+    /**
+     * Chrome does not always refuse at `connectNative`. It can hand back a port and then disconnect it
+     * with the refusal as the reason — the port opens, so `open()` sees nothing wrong, and the refusal
+     * only appears one tick later on `onDisconnect`. Classifying the connect path alone would leave
+     * this case reported as a stopped core, which is the same wrong answer by a different route.
+     */
+    const mock = installChromeMock();
+    installNativeHost(mock, {
+      disconnectMessage: "Access to the specified native messaging host is forbidden.",
+    });
+
+    const health = await new NativeTransport("consumer", 10).health();
+
+    expect(health.connection).toBe("host-forbidden");
+    expect(health.status).toContain("never started");
+  });
 });
 
 describe("NativeTransport.resolve()", () => {
+  it("tells a user whose host refuses this build to re-register, not to start the core", async () => {
+    const mock = installChromeMock();
+    installNativeHost(mock, {
+      lastErrorMessage: "Access to the specified native messaging host is forbidden.",
+    });
+
+    const resolution = await new NativeTransport("consumer").resolve();
+
+    // The action that ends this state is a re-registration naming the loaded ID.
+    expect(resolution.detail).toContain("npm run install:host");
+    expect(resolution.detail.toLowerCase()).toContain("allowed_origins");
+    // And the action that cannot: a refused host was never launched, so nothing is there to start.
+    expect(resolution.detail).not.toContain("Start HipCortex");
+  });
+
   it("never claims a fallback, because consumer mode does not fall back", async () => {
     const mock = installChromeMock();
     // A host that answers: the probe waits for a reply, and a silent mock would spend the whole

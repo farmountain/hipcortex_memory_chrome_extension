@@ -33,5 +33,11 @@ export function badgeFor(report: HealthReport | undefined): BadgeState {
   if (health.connection === "host-not-registered") {
     return { text: "host not installed", className: "badge unhealthy" };
   }
+  // A registered host Chrome refused to launch is not a stopped core, and the badge is the only place
+  // a user glances at either. "core offline" would send them to start a process that was never
+  // reached; the options page carries the sentence with the ID to compare.
+  if (health.connection === "host-forbidden") {
+    return { text: "host refused this build", className: "badge unhealthy" };
+  }
   return { text: "core offline", className: "badge unhealthy" };
 }
