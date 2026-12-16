@@ -126,6 +126,22 @@ describe("ChatGPT extraction — G1.3, G1.5", () => {
     expect(success.conversation.messages.map((message) => message.index)).toEqual([0, 1, 2, 3]);
   });
 
+  it("extracts the live 2026-12 search-unit shape — G8.2", () => {
+    const success = expectExtractSuccess(extractFixture("conversation-2026-12.html"));
+    expect(success.conversation.messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+      "assistant",
+    ]);
+    expect(success.conversation.messages.map((message) => message.text)).toEqual([
+      "REDACTED-USER-1",
+      "REDACTED-ASSISTANT-1",
+      "REDACTED-USER-2",
+      "REDACTED-ASSISTANT-2",
+    ]);
+  });
+
   it("builds provenance that names the adapter that produced it — G1.5", () => {
     const success = expectExtractSuccess(extractFixture("conversation.html"));
 
@@ -197,6 +213,10 @@ describe("ChatGPT ladder rungs — G8.2, G8.5", () => {
     {
       fixture: "rung-messageText-2.html",
       expected: { conversationRoot: 0, turnContainer: 0, messageText: 2, roleSignal: 0 },
+    },
+    {
+      fixture: "conversation-2026-12.html",
+      expected: { conversationRoot: 2, turnContainer: 2, messageText: 3, roleSignal: 2 },
     },
     {
       fixture: "rung-roleSignal-1.html",

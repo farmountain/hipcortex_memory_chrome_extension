@@ -44,8 +44,8 @@ export const chatgptAdapter: ProviderAdapter = {
   displayName: "ChatGPT",
   // 1.1.0: the URL predicate changed — project-scoped conversations are claimed now, so a capture
   // stamped 1.0.0 was made by an adapter that could not have read this page shape at all.
-  adapterVersion: "1.1.0",
-  verifiedAt: "2025-01-15",
+  adapterVersion: "1.2.0",
+  verifiedAt: "2026-12-16",
 
   /**
    * The app shell and the composer. Both must exist before a single character of message text is
@@ -56,16 +56,16 @@ export const chatgptAdapter: ProviderAdapter = {
   landmarks: ["main", "form"],
 
   ladders: {
-    conversationRoot: ["main#conversation-root", 'div[role="main"]'],
+    conversationRoot: ["main#conversation-root", 'div[role="main"]', "main:has([data-chatgpt-search-unit-key])"],
     // A turn is identified by a test id in the current build and by a semantic attribute in older
     // ones; `article[data-turn]` is the fallback rather than the primary because test ids have
     // proven more stable than the markup.
-    turnContainer: ['[data-testid^="conversation-turn-"]', "article[data-turn]"],
+    turnContainer: ['[data-testid^="conversation-turn-"]', "article[data-turn]", "[data-chatgpt-search-unit-key]"],
     // Assistant text is rendered as markdown. User text is not, and arrives in a pre-formatted
     // block — which is why this ladder has three rungs and why `rungs.messageText` is the deepest
     // one any turn needed rather than a single index.
-    messageText: [".markdown", "[data-message-content]", ".whitespace-pre-wrap"],
-    roleSignal: ["[data-message-author-role]", "[data-author-role]"],
+    messageText: [".markdown", "[data-message-content]", ".whitespace-pre-wrap", '[data-markdown-text-style="assistant-message"]'],
+    roleSignal: ["[data-message-author-role]", "[data-author-role]", "[data-chatgpt-search-unit-key]"],
   },
 
   matches(url: string): boolean {

@@ -32,7 +32,7 @@ import type {
  * `roleSignal` rung, so an adapter that matches `[data-author-role]` does not also need a second
  * ladder to say which attribute to read.
  */
-const ROLE_ATTRIBUTES = ["data-message-author-role", "data-author-role"] as const;
+const ROLE_ATTRIBUTES = ["data-message-author-role", "data-author-role", "data-chatgpt-search-unit-key"] as const;
 
 /** A role label longer than this is prose, not a role token. Keeps a text rung from matching a body. */
 const MAX_ROLE_TOKEN_LENGTH = 16;
@@ -90,7 +90,10 @@ function readRoleToken(element: Element): { token: string; source: string } | nu
   for (const attribute of ROLE_ATTRIBUTES) {
     const value = element.getAttribute(attribute);
     if (value && value.trim() !== "") {
-      return { token: value.trim().toLowerCase(), source: attribute };
+      const raw = value.trim().toLowerCase();
+      // ChatGPT search-unit keys are "<id>:<index>:<role>"; the role is the final segment.
+      const token = attribute === "data-chatgpt-search-unit-key" ? raw.split(":").pop() ?? raw : raw;
+      return { token, source: attribute };
     }
   }
   const text = (element.textContent ?? "").trim().toLowerCase();
