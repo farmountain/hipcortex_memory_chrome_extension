@@ -34,8 +34,8 @@ function isClaudeHost(hostname: string): boolean {
 export const claudeAdapter: ProviderAdapter = {
   id: "claude",
   displayName: "Claude",
-  adapterVersion: "1.0.0",
-  verifiedAt: "2026-09-13",
+  adapterVersion: "1.1.0",
+  verifiedAt: "2026-12-16",
 
   /**
    * The app shell and the composer. Both must exist before a single character of message text is
@@ -46,13 +46,13 @@ export const claudeAdapter: ProviderAdapter = {
   landmarks: ["main", '[contenteditable="true"]'],
 
   ladders: {
-    conversationRoot: ['div[data-testid="conversation"]', "main"],
-    turnContainer: ['div[data-testid="conversation-turn"]', "[data-turn]"],
+    conversationRoot: ['div[data-testid="conversation"]', '[data-testid="transcript-list"]', "main"],
+    turnContainer: ['div[data-testid="conversation-turn"]', "[data-turn]", "article[data-perf-row]"],
     // Assistant text is rendered as prose; a user turn is carried by its own test id. Two rungs, so
     // an assistant turn reports rung 0 and a user turn reports rung 1 — `rungs.messageText` is the
     // deepest rung any turn needed, not a single index for the conversation.
-    messageText: [".font-claude-message", '[data-testid="user-message"]'],
-    roleSignal: ["[data-message-author-role]", "[data-author-role]"],
+    messageText: [".font-claude-message", '[data-testid="user-message"]', ".standard-markdown"],
+    roleSignal: ["[data-message-author-role]", "[data-author-role]", "[data-perf-row]"],
   },
 
   matches(url: string): boolean {

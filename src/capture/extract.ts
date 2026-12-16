@@ -32,7 +32,7 @@ import type {
  * `roleSignal` rung, so an adapter that matches `[data-author-role]` does not also need a second
  * ladder to say which attribute to read.
  */
-const ROLE_ATTRIBUTES = ["data-message-author-role", "data-author-role", "data-chatgpt-search-unit-key"] as const;
+const ROLE_ATTRIBUTES = ["data-message-author-role", "data-author-role", "data-chatgpt-search-unit-key", "data-perf-row"] as const;
 
 /** A role label longer than this is prose, not a role token. Keeps a text rung from matching a body. */
 const MAX_ROLE_TOKEN_LENGTH = 16;
