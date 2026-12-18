@@ -32,8 +32,8 @@ function isGeminiHost(hostname: string): boolean {
 export const geminiAdapter: ProviderAdapter = {
   id: "gemini",
   displayName: "Gemini",
-  adapterVersion: "1.0.0",
-  verifiedAt: "2026-09-13",
+  adapterVersion: "1.1.0",
+  verifiedAt: "2026-12-16",
 
   /**
    * The app shell and the composer, checked before any message text is read — so a page that is
@@ -47,7 +47,7 @@ export const geminiAdapter: ProviderAdapter = {
     // Model responses are rendered as markdown; a user turn is carried by its query block. Two
     // rungs, so `rungs.messageText` reports the deepest rung any turn in the conversation needed.
     messageText: [".markdown", ".query-text"],
-    roleSignal: ["[data-message-author-role]", "[data-author-role]"],
+    roleSignal: ["[data-message-author-role]", "[data-author-role]", 'h5[class*="screen-reader-user-query"], h6.screen-reader-model-response-label'],
   },
 
   matches(url: string): boolean {

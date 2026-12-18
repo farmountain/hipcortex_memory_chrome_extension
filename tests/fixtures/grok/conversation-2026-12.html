@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Live Grok shape observed signed-in 2026-12-18 (CB-VER-001): no <main>; transcript is
+     div[role=log][data-testid=chat-transcript-scroller]; turns are
+     div[role=article][data-testid=user-message|assistant-message]; user text
+     span[data-bubble-text], assistant [data-response-markdown]. -->
+<html lang="en"><head><meta charset="utf-8" /><title>Redacted conversation</title></head>
+<body>
+<div role="log" aria-label="Conversation" data-testid="chat-transcript-scroller">
+  <div id="response-1" data-user-message-row>
+    <div role="article" data-testid="user-message" data-message-bubble>
+      <span data-bubble-text>REDACTED-USER-1</span>
+    </div>
+  </div>
+  <div id="response-2">
+    <div role="article" data-testid="assistant-message" data-message-bubble>
+      <div data-response-markdown="true"><p>REDACTED-ASSISTANT-1</p></div>
+    </div>
+  </div>
+  <div id="response-3" data-user-message-row>
+    <div role="article" data-testid="user-message" data-message-bubble>
+      <span data-bubble-text>REDACTED-USER-2</span>
+    </div>
+  </div>
+  <div id="response-4">
+    <div role="article" data-testid="assistant-message" data-message-bubble>
+      <div data-response-markdown="true"><p>REDACTED-ASSISTANT-2</p></div>
+    </div>
+  </div>
+</div>
+<div class="composer"><textarea></textarea></div>
+</body></html>

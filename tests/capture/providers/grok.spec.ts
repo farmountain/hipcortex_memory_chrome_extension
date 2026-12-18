@@ -27,6 +27,17 @@ describeAdapterContract({
   conversationUrl: CONVERSATION_URL,
   conversationPath: "/c/redacted-conversation",
   canonicalRungs: { conversationRoot: 0, turnContainer: 0, messageText: 1, roleSignal: 0 },
+  deepRootRung: 2,
+  extraCases: [
+    {
+      fixture: "conversation-2026-12.html",
+      expected: { conversationRoot: 1, turnContainer: 2, messageText: 3, roleSignal: 2 },
+    },
+    {
+      fixture: "rung-messageText-2.html",
+      expected: { conversationRoot: 1, turnContainer: 2, messageText: 2, roleSignal: 2 },
+    },
+  ],
   nonMatchingUrls: [
     "https://example.com/c/redacted-conversation",
     "https://notgrok.com/c/redacted-conversation",

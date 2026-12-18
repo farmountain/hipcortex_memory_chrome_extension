@@ -96,6 +96,13 @@ export interface AdapterContract {
   readonly canonicalRungs: Readonly<Record<CaptureSlot, number>>;
   /** URLs that share part of a declared host — or nothing at all — and must never match. */
   readonly nonMatchingUrls: readonly string[];
+  /** Extra rung cases, e.g. a fixture shaped to the provider's current live DOM. */
+  /** Root rung rung-1.html selects when a provider inserts a rung before its deep root. */
+  readonly deepRootRung?: number;
+  readonly extraCases?: ReadonlyArray<{
+    fixture: string;
+    expected: Readonly<Record<CaptureSlot, number>>;
+  }>;
 }
 
 export function describeAdapterContract(contract: AdapterContract): void {
@@ -109,8 +116,9 @@ export function describeAdapterContract(contract: AdapterContract): void {
 
   const CASES: ReadonlyArray<{ fixture: string; expected: Readonly<Record<CaptureSlot, number>> }> = [
     { fixture: FIXTURES.canonical, expected: contract.canonicalRungs },
-    { fixture: FIXTURES.deepRungs, expected: DEEP_RUNGS },
+    { fixture: FIXTURES.deepRungs, expected: { ...DEEP_RUNGS, conversationRoot: contract.deepRootRung ?? DEEP_RUNGS.conversationRoot } },
     { fixture: FIXTURES.firstRungTexts, expected: FIRST_RUNG_TEXTS },
+    ...(contract.extraCases ?? []),
   ];
 
   afterEach(() => {

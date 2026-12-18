@@ -32,7 +32,7 @@ import type {
  * `roleSignal` rung, so an adapter that matches `[data-author-role]` does not also need a second
  * ladder to say which attribute to read.
  */
-const ROLE_ATTRIBUTES = ["data-message-author-role", "data-author-role"] as const;
+const ROLE_ATTRIBUTES = ["data-message-author-role", "data-author-role", "data-chatgpt-search-unit-key", "data-perf-row"] as const;
 
 /** A role label longer than this is prose, not a role token. Keeps a text rung from matching a body. */
 const MAX_ROLE_TOKEN_LENGTH = 16;
@@ -87,10 +87,20 @@ function resolveScope(scope: ParentNode, ladder: readonly string[]): Resolved | 
 
 /** The role token for an element: its role attribute, else a short text label. */
 function readRoleToken(element: Element): { token: string; source: string } | null {
+  // Gemini's explicit screen-reader labels: "You said <message>" / "Gemini said".
+  const testId = element.getAttribute("data-testid") ?? "";
+  if (testId === "user-message") return { token: "user", source: "data-testid" };
+  if (testId === "assistant-message") return { token: "assistant", source: "data-testid" };
+  const label = (element.textContent ?? "").trim().toLowerCase();
+  if (label.startsWith("you said")) return { token: "user", source: "sr-label" };
+  if (label === "gemini said") return { token: "model", source: "sr-label" };
   for (const attribute of ROLE_ATTRIBUTES) {
     const value = element.getAttribute(attribute);
     if (value && value.trim() !== "") {
-      return { token: value.trim().toLowerCase(), source: attribute };
+      const raw = value.trim().toLowerCase();
+      // ChatGPT search-unit keys are "<id>:<index>:<role>"; the role is the final segment.
+      const token = attribute === "data-chatgpt-search-unit-key" ? raw.split(":").pop() ?? raw : raw;
+      return { token, source: attribute };
     }
   }
   const text = (element.textContent ?? "").trim().toLowerCase();
@@ -242,7 +252,28 @@ export function extractConversation(adapter: ProviderAdapter, input: ExtractInpu
     if (role.rung > rungs.roleSignal) rungs.roleSignal = role.rung;
 
     const text = resolveScope(turn, adapter.ladders.messageText);
-    const textContent = text ? (text.element.textContent ?? "").trim() : "";
+    // Screen-reader labels ("You said <message>") are role signals, not message text; Gemini
+    // nests them inside the text container, so strip them from a clone before reading.
+    const textContent = text
+      ? (() => {
+          let value = (text.element.textContent ?? "").trim();
+          text.element
+            .querySelectorAll('.cdk-visually-hidden, [class*="screen-reader"]')
+            .forEach((node) => {
+              const label = (node.textContent ?? "").trim();
+              if (label && value.startsWith(label)) value = value.slice(label.length).trim();
+            });
+          // Live Gemini (2026-12-18): the sr label element sits outside the text container,
+          // but its text is duplicated inside it: "You said <msg><msg>".
+          if (value.startsWith("You said ")) {
+            const rest = value.slice("You said ".length);
+            if (rest.length % 2 === 0 && rest.slice(0, rest.length / 2) === rest.slice(rest.length / 2)) {
+              value = rest.slice(0, rest.length / 2);
+            }
+          }
+          return value;
+        })()
+      : "";
     const attachments = text ? readAttachments(text.element) : [];
 
     if (!text || (textContent === "" && attachments.length === 0)) {
