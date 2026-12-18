@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-package-lock.json
 
 # Build artifacts
 # dist/ is NOT tracked. D8 in docs/END-STATE.md decided it must stop being committed, because a
