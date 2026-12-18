@@ -87,6 +87,10 @@ function resolveScope(scope: ParentNode, ladder: readonly string[]): Resolved | 
 
 /** The role token for an element: its role attribute, else a short text label. */
 function readRoleToken(element: Element): { token: string; source: string } | null {
+  // Gemini's explicit screen-reader labels: "You said <message>" / "Gemini said".
+  const label = (element.textContent ?? "").trim().toLowerCase();
+  if (label.startsWith("you said")) return { token: "user", source: "sr-label" };
+  if (label === "gemini said") return { token: "model", source: "sr-label" };
   for (const attribute of ROLE_ATTRIBUTES) {
     const value = element.getAttribute(attribute);
     if (value && value.trim() !== "") {
@@ -245,7 +249,20 @@ export function extractConversation(adapter: ProviderAdapter, input: ExtractInpu
     if (role.rung > rungs.roleSignal) rungs.roleSignal = role.rung;
 
     const text = resolveScope(turn, adapter.ladders.messageText);
-    const textContent = text ? (text.element.textContent ?? "").trim() : "";
+    // Screen-reader labels ("You said <message>") are role signals, not message text; Gemini
+    // nests them inside the text container, so strip them from a clone before reading.
+    const textContent = text
+      ? (() => {
+          let value = (text.element.textContent ?? "").trim();
+          text.element
+            .querySelectorAll('.cdk-visually-hidden, [class*="screen-reader"]')
+            .forEach((node) => {
+              const label = (node.textContent ?? "").trim();
+              if (label && value.startsWith(label)) value = value.slice(label.length).trim();
+            });
+          return value;
+        })()
+      : "";
     const attachments = text ? readAttachments(text.element) : [];
 
     if (!text || (textContent === "" && attachments.length === 0)) {

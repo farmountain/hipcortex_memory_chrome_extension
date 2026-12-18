@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Live Gemini shape observed signed-in 2026-12-16 (CB-VER-001): no conversation-container
+     element (root falls to main); turns are user-query/model-response custom elements with role
+     in the tag name; text .query-text / .markdown. Screen-reader prefixes live outside those. -->
+<html lang="en"><head><meta charset="utf-8" /><title>Redacted conversation</title></head>
+<body>
+<main>
+  <div class="conversation-container">
+    <user-query><div class="query-text"><h5 class="cdk-visually-hidden screen-reader-user-query">You said REDACTED-USER-1</h5>REDACTED-USER-1</div></user-query>
+    <model-response><h6 class="cdk-visually-hidden screen-reader-model-response-label">Gemini said</h6><div class="markdown"><p>REDACTED-ASSISTANT-1</p></div></model-response>
+    <user-query><div class="query-text"><h5 class="cdk-visually-hidden screen-reader-user-query">You said REDACTED-USER-2</h5>REDACTED-USER-2</div></user-query>
+    <model-response><h6 class="cdk-visually-hidden screen-reader-model-response-label">Gemini said</h6><div class="markdown"><p>REDACTED-ASSISTANT-2</p></div></model-response>
+  </div>
+</main>
+<div class="composer"><div contenteditable="true"></div></div>
+</body></html>

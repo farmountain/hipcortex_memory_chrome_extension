@@ -15,6 +15,12 @@ describeAdapterContract({
   conversationUrl: "https://gemini.google.com/app/redacted-conversation",
   conversationPath: "/app/redacted-conversation",
   canonicalRungs: { conversationRoot: 0, turnContainer: 0, messageText: 1, roleSignal: 0 },
+  extraCases: [
+    {
+      fixture: "conversation-2026-12.html",
+      expected: { conversationRoot: 1, turnContainer: 0, messageText: 1, roleSignal: 2 },
+    },
+  ],
   nonMatchingUrls: [
     "https://example.com/app/redacted-conversation",
     "https://notgemini.google.com/app/redacted-conversation",
