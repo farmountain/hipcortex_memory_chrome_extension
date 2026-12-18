@@ -260,6 +260,14 @@ export function extractConversation(adapter: ProviderAdapter, input: ExtractInpu
               const label = (node.textContent ?? "").trim();
               if (label && value.startsWith(label)) value = value.slice(label.length).trim();
             });
+          // Live Gemini (2026-12-18): the sr label element sits outside the text container,
+          // but its text is duplicated inside it: "You said <msg><msg>".
+          if (value.startsWith("You said ")) {
+            const rest = value.slice("You said ".length);
+            if (rest.length % 2 === 0 && rest.slice(0, rest.length / 2) === rest.slice(rest.length / 2)) {
+              value = rest.slice(0, rest.length / 2);
+            }
+          }
           return value;
         })()
       : "";
