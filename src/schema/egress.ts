@@ -16,8 +16,15 @@
 import type { CaptureEvent } from "./capture-event.js";
 import type { Conversation } from "./conversation.js";
 
-/** The single reserved key. Nothing else may be written into `metadata`. */
+/** The reserved provenance key. */
 export const RESERVED_PROVENANCE_KEY = "hipcortex.capture" as const;
+
+/**
+ * Mechanical supersession marker: record ids of prior acknowledged snapshots of the same
+ * conversation. Core retrieval suppresses named records. No selection or ranking here — the
+ * extension only names what it previously delivered for this conversationUrl.
+ */
+export const SUPERSEDES_KEY = "hipcortex.supersedes" as const;
 
 export const CAPTURE_RECORD_TYPE = "Perception" as const;
 export const CAPTURE_SOURCE = "cortexbridge" as const;
@@ -101,7 +108,17 @@ export function toCaptureProvenance(event: CaptureEvent): CaptureProvenancePaylo
  * `ttl_seconds` is absent by construction — it is not a field on `EgressRecord`, so no future edit
  * can add it by accident while still type-checking.
  */
-export function toEgressRecord(event: CaptureEvent, actor: string): EgressRecord {
+export function toEgressRecord(
+  event: CaptureEvent,
+  actor: string,
+  supersedes: readonly string[] = []
+): EgressRecord {
+  const metadata: Record<string, unknown> = {
+    [RESERVED_PROVENANCE_KEY]: toCaptureProvenance(event),
+  };
+  if (supersedes.length > 0) {
+    metadata[SUPERSEDES_KEY] = [...supersedes];
+  }
   return {
     actor,
     action: captureAction(event.provenance.provider),
@@ -109,9 +126,7 @@ export function toEgressRecord(event: CaptureEvent, actor: string): EgressRecord
     source: CAPTURE_SOURCE,
     target: renderTranscript(event.conversation),
     tags: [CAPTURE_TAG, event.provenance.provider],
-    metadata: {
-      [RESERVED_PROVENANCE_KEY]: toCaptureProvenance(event),
-    },
+    metadata,
   };
 }
 

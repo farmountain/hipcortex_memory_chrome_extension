@@ -22,7 +22,7 @@ import { QUEUE_SPILL_LIMIT, enqueueEvent, readQueue } from "../../src/capture/qu
 import { readFailures } from "../../src/capture/failures.js";
 import { recordDriftFailure, driftStatuses } from "../../src/capture/drift.js";
 import { drainNow } from "../../src/capture/lifecycle.js";
-import { CAPTURE_RECORD_TYPE, readCaptureProvenance } from "../../src/schema/index.js";
+import { CAPTURE_RECORD_TYPE, SUPERSEDES_KEY, readCaptureProvenance } from "../../src/schema/index.js";
 import type { ExtractFailure, ExtractResult, ExtractSuccess } from "../../src/capture/providers/types.js";
 
 const CAPTURED_AT = "2025-01-15T00:00:00.000Z";
@@ -60,6 +60,7 @@ interface RunOptions {
   readonly trigger?: "passive" | "manual";
   readonly autoCapture?: boolean;
   readonly reply?: Parameters<typeof createTransportStub>[0];
+  readonly eventId?: string;
 }
 
 function run(options: RunOptions) {
@@ -76,7 +77,7 @@ function run(options: RunOptions) {
       actor: ACTOR,
       autoCapture: options.autoCapture ?? true,
       now: () => NOW,
-      eventId: () => "evt-spec",
+      eventId: () => options.eventId ?? "evt-spec",
       onDelivered: async () => {
         delivered.push("drained");
       },
@@ -111,6 +112,16 @@ describe("delivered", () => {
     // A successful send is the moment a drain is most likely to succeed (G2.6).
     expect(delivered).toEqual(["drained"]);
     expect(await readQueue()).toEqual({ entries: [], paused: false });
+  });
+
+  it("names the prior acknowledged snapshot in hipcortex.supersedes on re-capture", async () => {
+    const first = run({ result: validExtraction() });
+    await expect(first.outcome).resolves.toMatchObject({ status: "delivered" });
+    expect(first.stub.records[0]?.metadata?.[SUPERSEDES_KEY]).toBeUndefined();
+
+    const second = run({ result: validExtraction(), eventId: "evt-spec-2" });
+    await expect(second.outcome).resolves.toMatchObject({ status: "delivered" });
+    expect(second.stub.records[0]?.metadata?.[SUPERSEDES_KEY]).toEqual(["rec-1"]);
   });
 
   it("clears a provider's drift state", async () => {

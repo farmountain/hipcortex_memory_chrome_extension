@@ -21,7 +21,7 @@ import { toEgressRecord } from "../schema/index.js";
 import type { Transport } from "../api/transport/index.js";
 import { drainQueue } from "./queue/queue.js";
 import type { DrainOutcome } from "./queue/queue.js";
-import { recordAcknowledgedCapture } from "../index/local.js";
+import { priorRecordIds, recordAcknowledgedCapture } from "../index/local.js";
 
 export const DRAIN_ALARM_NAME = "hipcortex-capture-drain";
 
@@ -69,7 +69,14 @@ export function ensureDrainAlarm(): void {
 export async function drainNow(deps: LifecycleDeps): Promise<DrainOutcome> {
   const { transport, actor } = await deps.resolve();
   return drainQueue({
-    send: (event) => transport.addMemory(toEgressRecord(event, actor)),
+    send: async (event) =>
+      transport.addMemory(
+        toEgressRecord(
+          event,
+          actor,
+          await priorRecordIds(event.provenance.conversationUrl, actor, event.eventId)
+        )
+      ),
     onAcknowledged: async (event, recordId) => {
       await recordAcknowledgedCapture(event, recordId, actor);
     },
