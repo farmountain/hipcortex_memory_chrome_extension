@@ -33,7 +33,7 @@ import type { SendFailureKind, SendFailureReason, Transport } from "../api/trans
 import { normalizeCapture, newEventId } from "./normalize/normalize.js";
 import type { NormalizeFailureCode } from "./normalize/normalize.js";
 import { enqueueEvent, pauseMessage } from "./queue/queue.js";
-import { recordAcknowledgedCapture } from "../index/local.js";
+import { priorRecordIds, recordAcknowledgedCapture } from "../index/local.js";
 import { recordFailure } from "./failures.js";
 import { recordDriftFailure, recordDriftSuccess } from "./drift.js";
 import type { ExtractErrorCode, ExtractResult } from "./providers/types.js";
@@ -141,7 +141,12 @@ export async function runCapturePipeline(
   }
 
   const event: CaptureEvent = normalized.event;
-  const sent = await deps.transport.addMemory(toEgressRecord(event, deps.actor));
+  const supersedes = await priorRecordIds(
+    event.provenance.conversationUrl,
+    deps.actor,
+    event.eventId
+  );
+  const sent = await deps.transport.addMemory(toEgressRecord(event, deps.actor, supersedes));
 
   if (sent.acknowledged) {
     // The one moment this capture is known to exist in the core, so the only moment it may be

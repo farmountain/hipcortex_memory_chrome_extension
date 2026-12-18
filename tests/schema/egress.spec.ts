@@ -5,6 +5,7 @@ import {
   CAPTURE_SOURCE,
   CAPTURE_TAG,
   RESERVED_PROVENANCE_KEY,
+  SUPERSEDES_KEY,
   captureAction,
   renderTranscript,
   toCaptureProvenance,
@@ -26,6 +27,16 @@ describe("egress — the reserved key", () => {
 
   it("is the only member of `metadata`", () => {
     expect(Object.keys(body.metadata)).toEqual([RESERVED_PROVENANCE_KEY]);
+  });
+
+  it("emits hipcortex.supersedes only when prior record ids are given", () => {
+    expect(SUPERSEDES_KEY).toBe("hipcortex.supersedes");
+    expect(body.metadata[SUPERSEDES_KEY]).toBeUndefined();
+    const withPrior = toEgressRecord(event, ACTOR, ["rec-old-1", "rec-old-2"]);
+    expect(withPrior.metadata[SUPERSEDES_KEY]).toEqual(["rec-old-1", "rec-old-2"]);
+    expect(Object.keys(withPrior.metadata).sort()).toEqual(
+      [RESERVED_PROVENANCE_KEY, SUPERSEDES_KEY].sort()
+    );
   });
 
   it("carries its own schemaVersion, so a reader of the object alone can version-decide", () => {

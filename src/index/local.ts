@@ -115,6 +115,27 @@ export async function readIndex(): Promise<readonly IndexRecord[]> {
   return raw.map(toIndexRecord).filter((record): record is IndexRecord => record !== null);
 }
 
+/**
+ * Record ids of prior acknowledged snapshots of one conversation, oldest first.
+ * Mechanical lookup for the supersedes marker; failure yields [] so delivery never blocks on cache.
+ */
+export async function priorRecordIds(
+  conversationUrl: string,
+  actor: string,
+  excludeEventId: string
+): Promise<readonly string[]> {
+  try {
+    const records = await readIndex();
+    return records
+      .filter(
+        (r) => r.conversationUrl === conversationUrl && r.actor === actor && r.eventId !== excludeEventId
+      )
+      .map((r) => r.recordId);
+  } catch {
+    return [];
+  }
+}
+
 async function writeIndex(records: readonly IndexRecord[]): Promise<void> {
   await chrome.storage.local.set({ [INDEX_STORAGE_KEY]: { records } });
 }

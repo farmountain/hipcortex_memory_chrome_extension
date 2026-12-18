@@ -27,6 +27,7 @@ export {
   CAPTURE_SOURCE,
   CAPTURE_TAG,
   RESERVED_PROVENANCE_KEY,
+  SUPERSEDES_KEY,
   captureAction,
   readCaptureProvenance,
   renderTranscript,
