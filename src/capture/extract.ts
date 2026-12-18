@@ -88,6 +88,9 @@ function resolveScope(scope: ParentNode, ladder: readonly string[]): Resolved | 
 /** The role token for an element: its role attribute, else a short text label. */
 function readRoleToken(element: Element): { token: string; source: string } | null {
   // Gemini's explicit screen-reader labels: "You said <message>" / "Gemini said".
+  const testId = element.getAttribute("data-testid") ?? "";
+  if (testId === "user-message") return { token: "user", source: "data-testid" };
+  if (testId === "assistant-message") return { token: "assistant", source: "data-testid" };
   const label = (element.textContent ?? "").trim().toLowerCase();
   if (label.startsWith("you said")) return { token: "user", source: "sr-label" };
   if (label === "gemini said") return { token: "model", source: "sr-label" };

@@ -45,22 +45,22 @@ export const grokAdapter: ProviderAdapter = {
   displayName: "Grok",
   // 1.1.0: the URL predicate changed to claim `/c/<id>`, which is the shape the app serves now, so
   // a capture stamped 1.0.0 came from an adapter that refused that page rather than one that read it.
-  adapterVersion: "1.1.0",
-  verifiedAt: "2026-09-13",
+  adapterVersion: "1.2.0",
+  verifiedAt: "2026-12-18",
 
   /**
    * The app shell and the composer, checked before any message text is read — so a page that is
    * still booting fails as an unrecognised shape rather than yielding an empty conversation.
    */
-  landmarks: ["main", "textarea"],
+  landmarks: ['main, [data-testid="chat-transcript-scroller"]', "textarea"],
 
   ladders: {
-    conversationRoot: ['div[data-testid="conversation"]', "main"],
-    turnContainer: ['div[data-testid="conversation-turn"]', "[data-turn]"],
+    conversationRoot: ['div[data-testid="conversation"]', '[data-testid="chat-transcript-scroller"]', "main"],
+    turnContainer: ['div[data-testid="conversation-turn"]', "[data-turn]", '[data-testid="user-message"], [data-testid="assistant-message"]'],
     // A response arrives as rendered markdown; a user turn is carried by its bubble. Two rungs, so
     // `rungs.messageText` reports the deepest rung any turn in the conversation needed.
-    messageText: [".response-content-markdown", ".message-bubble"],
-    roleSignal: ["[data-message-author-role]", "[data-author-role]"],
+    messageText: [".response-content-markdown", ".message-bubble", "[data-response-markdown]", "[data-bubble-text]"],
+    roleSignal: ["[data-message-author-role]", "[data-author-role]", '[data-testid="user-message"], [data-testid="assistant-message"]'],
   },
 
   matches(url: string): boolean {
