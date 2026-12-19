@@ -254,9 +254,9 @@ export class NativeTransport implements Transport {
     const detail = probe.healthy
       ? `${NATIVE_HOST} reachable; captures are delivered over Native Messaging`
       : probe.connection === "host-not-registered"
-        ? `${NATIVE_HOST} is not registered with this browser, so Consumer Mode has no host to talk to. Run "npm run install:host" in the extension's repository, then reload the extension. Consumer Mode does not fall back to HTTP.`
+        ? `${NATIVE_HOST} is not registered with this browser, so Consumer Mode has no host to talk to. Install HipCortex Core first (https://github.com/farmountain/HipCortex), then run "npm run install:host" in the extension's repository, then reload the extension. Consumer Mode does not fall back to HTTP.`
         : probe.connection === "host-forbidden"
-          ? `${NATIVE_HOST} is registered, but it does not allow this extension's ID, so Chrome refused to start it — restarting the core cannot change that. Run "npm run install:host" again from the build you have loaded, so that "allowed_origins" names the ID shown at chrome://extensions. Loading from dist/ and installing from the Chrome Web Store produce different IDs, and the host can only allow the ones it is told. Consumer Mode does not fall back to HTTP.`
+          ? `${NATIVE_HOST} is registered, but it does not allow this extension's ID, so Chrome refused to start it — restarting the core cannot change that. Install HipCortex Core first (https://github.com/farmountain/HipCortex), then run "npm run install:host" again from the build you have loaded, so that "allowed_origins" names the ID shown at chrome://extensions. Loading from dist/ and installing from the Chrome Web Store produce different IDs, and the host can only allow the ones it is told. Consumer Mode does not fall back to HTTP.`
           : `${NATIVE_HOST} is registered, but its core is not answering. Start HipCortex — or install it, if it was never installed. Consumer Mode does not fall back to HTTP.`;
 
     return { mode: this.mode, active: "native", fellBack: false, detail };

@@ -70,6 +70,13 @@ describe("ChatGPT URL matching — G1.2", () => {
     }
   });
 
+  it("matches a logged-out conversation path", () => {
+    // Observed live 2026-12-19 (store-install e2e): a signed-out ChatGPT conversation lives at
+    // /uc/<id>. Refusing it reached a fresh user as PAGE_NOT_WATCHED — "not a chat" — on a page
+    // that was one. Extraction still fails closed if the logged-out DOM shape differs.
+    expect(chatgptAdapter.matches("https://chatgpt.com/uc/redacted-conversation")).toBe(true);
+  });
+
   it("matches a subdomain of a declared host", () => {
     expect(chatgptAdapter.matches("https://chat.openai.com/c/redacted-conversation")).toBe(true);
     expect(chatgptAdapter.matches("https://www.chatgpt.com/c/redacted-conversation")).toBe(true);
