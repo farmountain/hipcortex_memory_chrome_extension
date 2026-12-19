@@ -209,7 +209,7 @@ function describeResult(report: HealthReport | undefined, error: string | undefi
     return [
       `Host refused: ${status}tried ${tried} (${mode}). ${
         error ??
-        "Chrome would not start the registered HipCortex host for this extension. Its allowed_origins names a different extension ID — loading from dist/ and installing from the store produce different IDs, and the host can only allow the ones it is told. Run \"npm run install:host\" again for the build you have loaded, then reload the extension. Restarting the core cannot change this."
+        "Chrome would not start the registered HipCortex host for this extension. Its allowed_origins names a different extension ID — loading from dist/ and installing from the store produce different IDs, and the host can only allow the ones it is told. Install HipCortex Core first (https://github.com/farmountain/HipCortex), then run \"npm run install:host\" again for the build you have loaded, then reload the extension. Restarting the core cannot change this."
       }`,
       false,
     ];

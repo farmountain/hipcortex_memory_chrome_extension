@@ -19,7 +19,9 @@ import type { ExtractInput, ExtractResult, ProviderAdapter } from "./types.js";
 export const CHATGPT_HOSTS = ["chatgpt.com", "chat.openai.com"] as const;
 
 /**
- * A conversation URL path: `/c/<id>`, a share link, or a conversation scoped to a project or custom
+ * A conversation URL path: `/c/<id>`, a logged-out `/uc/<id>` conversation (observed live
+ * 2026-12-19 in the store-install e2e, where refusing it told a fresh user their chat was not a
+ * chat), a share link, or a conversation scoped to a project or custom
  * GPT — `/g/<segment>/c/<id>`, which is the shape the app gives a chat opened inside a project.
  *
  * The `g/<segment>/` prefix has to be optional *in the pattern*, not merely asserted by this
@@ -32,7 +34,7 @@ export const CHATGPT_HOSTS = ["chatgpt.com", "chat.openai.com"] as const;
  * — where extraction would then fail on every visit. The project segment alone is not enough for
  * the same reason: `/g/<segment>` is the project's home page and stays refused.
  */
-const CONVERSATION_PATH = /^\/(?:g\/[^/]+\/)?(?:c|share)\/[^/]+/;
+const CONVERSATION_PATH = /^\/(?:g\/[^/]+\/)?(?:c|uc|share)\/[^/]+/;
 
 function isChatGptHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -44,8 +46,8 @@ export const chatgptAdapter: ProviderAdapter = {
   displayName: "ChatGPT",
   // 1.1.0: the URL predicate changed — project-scoped conversations are claimed now, so a capture
   // stamped 1.0.0 was made by an adapter that could not have read this page shape at all.
-  adapterVersion: "1.2.0",
-  verifiedAt: "2026-12-16",
+  adapterVersion: "1.3.0",
+  verifiedAt: "2026-12-19",
 
   /**
    * The app shell and the composer. Both must exist before a single character of message text is
