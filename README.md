@@ -94,12 +94,14 @@ core rather than to either client. It was reported and it was not touched.
 **From source.** `npm install`, `npm run build`, then `chrome://extensions` → Developer mode →
 Load unpacked → select `dist/`. This is the only install path that works today.
 
-> **Chrome Web Store — not yet listed.** The submission archive is built and attached to the
+> **Chrome Web Store — listed.** Version 0.2.3 was published 2026-12-19
+> ([listing](https://chromewebstore.google.com/detail/pjapbnibehgmgilenkgndfpfjkokikbl));
+> the submission archive is also attached to the
 > [`v0.2.3` release](https://github.com/farmountain/hipcortex_memory_chrome_extension/releases/tag/v0.2.3)
-> as `hipcortex-chrome-extension-v0.2.3.zip`. The listing's short description is the manifest's
+> as `hipcortex-chrome-extension-v0.2.4.zip`. The listing's short description is the manifest's
 > `description`, and it reads:
 >
-> > **Stop losing your AI conversations.** Keep ChatGPT, Claude, Grok, Gemini and DeepSeek chats in a
+> > **Stop losing your AI conversations.** Keep ChatGPT, Claude, Grok and Gemini chats in a
 > > private memory on your own machine.
 >
 > That is 129 characters against the store's 132-character limit, and it is the field the dashboard
