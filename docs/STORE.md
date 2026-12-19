@@ -29,7 +29,7 @@ repository already asserts.
 
 | | |
 |---|---|
-| File | `hipcortex-chrome-extension-v0.2.3.zip` |
+| File | `hipcortex-chrome-extension-v0.2.4.zip` |
 | Built by | `npm run package` |
 | Size | 253,613 bytes |
 | Entries | 171 |
@@ -156,10 +156,12 @@ let you edit package metadata after upload, so a divergence here means a version
 what a search result shows first, which is why it opens with the problem rather than the mechanism.
 
 ```
-Stop losing your AI conversations. Keep ChatGPT, Claude, Grok, Gemini and DeepSeek chats in a private memory on your own machine.
+Stop losing your AI conversations. Keep ChatGPT, Claude, Grok and Gemini chats in a private memory on your own machine.
 ```
 
-129 characters against a limit of 132. Three characters of headroom is deliberate: the field cannot
+119 characters against a limit of 132. `0.2.4` drops DeepSeek from the list — its adapter is
+fixture-verified only, the live leg was skipped by owner decision, and the listing must not claim
+what was not proven — leaving thirteen characters of headroom: the field cannot
 be edited in the dashboard, and a version bump is the only way to change it afterwards.
 
 `0.2.2` rewrote this sentence and kept it at 129 characters, so the headroom above is unchanged.
