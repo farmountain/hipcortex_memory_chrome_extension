@@ -510,6 +510,8 @@ export type MessageType =
    * given. The reply is an `ExportDocument` in the core's own export shape.
    */
   | { type: "EXPORT_QUEUE" }
+  /** Explicit user discard of one parked refused capture (SEC-02 option A). */
+  | { type: "DISCARD_REFUSED"; eventId: string }
   /**
    * Take a document this repository exported and write its records into a core (G4.2).
    *

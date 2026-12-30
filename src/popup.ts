@@ -123,7 +123,19 @@ async function refreshCaptureStatus() {
   for (const refusal of status.retention.refusals) {
     const line = document.createElement("span");
     line.className = "capture-refusal";
-    line.textContent = `${refusal.provider} - captured ${refusal.capturedAt} - ${refusal.reason}`;
+    line.textContent = `${refusal.provider} - captured ${refusal.capturedAt} - ${refusal.reason} `;
+    const discard = document.createElement("button");
+    discard.type = "button";
+    discard.className = "capture-discard-refused";
+    discard.textContent = "Discard";
+    discard.dataset["eventId"] = refusal.eventId;
+    discard.addEventListener("click", () => {
+      void (async () => {
+        await send({ type: "DISCARD_REFUSED", eventId: refusal.eventId });
+        await refreshCaptureStatus();
+      })();
+    });
+    line.append(discard);
     paused.append(line);
   }
   if (paused.childNodes.length > 0) {

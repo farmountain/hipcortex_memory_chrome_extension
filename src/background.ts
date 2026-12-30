@@ -25,7 +25,7 @@ import { isLoopbackUrl } from "./api/transport/endpoints.js";
 import { runCapturePipeline } from "./capture/pipeline.js";
 import type { PipelineOutcome } from "./capture/pipeline.js";
 import { installLifecycle } from "./capture/lifecycle.js";
-import { retentionState, readQueue } from "./capture/queue/queue.js";
+import { discardRefused, retentionState, readQueue, writeQueue } from "./capture/queue/queue.js";
 import { exportQueue } from "./capture/queue/export.js";
 import { clearIndex, indexProviders, indexSize, readIndex, searchIndex } from "./index/local.js";
 import type { IndexSearchResult } from "./index/local.js";
@@ -158,7 +158,7 @@ function conversationFailure(
  * free to describe one outcome in two ways — that is how a user comes to trust the wrong one.
  */
 const REFUSAL_CONSEQUENCE =
-  "It is kept here and retried, but the same record gets the same answer until the runtime's precondition changes.";
+  "It is parked in this browser, not retried, and kept until you export or discard it.";
 
 function refusedSentence(refusalReason: string | null): string {
   return refusalReason === null
@@ -927,6 +927,13 @@ chrome.runtime.onMessage.addListener(
               failures: failures.length,
             };
             sendResponse({ success: true, data: status });
+            break;
+          }
+
+          case "DISCARD_REFUSED": {
+            const next = discardRefused(await readQueue(), message.eventId);
+            await writeQueue(next);
+            sendResponse({ success: true, data: retentionState(next) });
             break;
           }
 

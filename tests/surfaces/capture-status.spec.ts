@@ -196,6 +196,10 @@ describe("the popup shows the capture status — G2.3 (task 8.6)", () => {
     expect(isHidden("capture-paused")).toBe(false);
     expect(textOf("capture-paused")).toContain(reason);
     expect(textOf("capture-paused")).toContain("chatgpt");
+    const discard = document.querySelector(".capture-discard-refused") as HTMLButtonElement;
+    expect(discard).not.toBeNull();
+    expect(discard.dataset["eventId"]).toBe("evt-1");
+    expect(textOf("capture-paused")).toContain("parked in this browser and are not retried");
   });
 
   it("hides the paused message when the queue is not paused and nothing was refused", async () => {

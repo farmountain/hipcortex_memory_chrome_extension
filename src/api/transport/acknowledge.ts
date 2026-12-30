@@ -27,18 +27,15 @@ const MAX_REFUSAL_REASON = 500;
 /**
  * The runtime's own words, or `null`.
  *
- * Verbatim on purpose. For the PII precondition the reason is
- * `precondition blocked: PII risk=0.90 patterns=["PII:415-555-0134"]` — which quotes the user's own
- * text back. That is not a new exposure: the queue already holds the whole capture this message is
- * about, in the same `chrome.storage.local`, and the alternative — trimming the reason to a code —
- * would be the perception layer deciding what part of a refusal a user is allowed to read
- * (`cortexbridge-retention-boundary` task 5.4).
+ * Sanitized (SEC-01): a PII/PHI precondition reason may quote the matched
+ * token (`patterns=["PII:…"]`). The pattern list is stripped before the
+ * reason reaches storage/UI/log; category and risk remain.
  */
 export function refusalReasonOf(payload: unknown): string | null {
   if (!isRecord(payload)) return null;
   const error = payload["error"];
   if (typeof error !== "string") return null;
-  const trimmed = error.trim();
+  const trimmed = error.trim().replace(/\s*patterns=\[[^\]]*\]/g, "");
   if (trimmed.length === 0) return null;
   return trimmed.length > MAX_REFUSAL_REASON
     ? `${trimmed.slice(0, MAX_REFUSAL_REASON)}…`

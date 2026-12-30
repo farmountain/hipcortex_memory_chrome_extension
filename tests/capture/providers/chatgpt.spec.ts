@@ -226,6 +226,10 @@ describe("ChatGPT ladder rungs — G8.2, G8.5", () => {
       expected: { conversationRoot: 2, turnContainer: 2, messageText: 3, roleSignal: 2 },
     },
     {
+      fixture: "conversation-uc-2026-12.html",
+      expected: { conversationRoot: 3, turnContainer: 3, messageText: 4, roleSignal: 3 },
+    },
+    {
       fixture: "rung-roleSignal-1.html",
       expected: { conversationRoot: 0, turnContainer: 0, messageText: 2, roleSignal: 1 },
     },

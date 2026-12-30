@@ -70,7 +70,7 @@ const DENIED = {
 const RUNTIME_REFUSED = {
   success: false,
   error:
-    "Refused by the runtime — precondition blocked: PII risk=0.90. It is kept here and retried, but the same record gets the same answer until the runtime's precondition changes.",
+    "Refused by the runtime — precondition blocked: PII risk=0.90. It is parked in this browser, not retried, and kept until you export or discard it.",
   data: {
     captured: true,
     code: "REFUSED",
@@ -78,7 +78,7 @@ const RUNTIME_REFUSED = {
     url: "https://claude.ai/chat/1",
     messages: 4,
     detail:
-      "Refused by the runtime — precondition blocked: PII risk=0.90. It is kept here and retried, but the same record gets the same answer until the runtime's precondition changes.",
+      "Refused by the runtime — precondition blocked: PII risk=0.90. It is parked in this browser, not retried, and kept until you export or discard it.",
   },
 };
 
