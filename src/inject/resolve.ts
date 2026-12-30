@@ -57,14 +57,35 @@ type SlotOutcome =
   | { readonly ok: true; readonly node: Element; readonly rung: number }
   | { readonly ok: false; readonly detail: string; readonly rung: number };
 
+/** Hidden nodes are not candidates: logged-out pages carry hidden login forms beside the composer. */
+export function isVisible(node: Element): boolean {
+  const el = node as Element & { checkVisibility?: (o?: object) => boolean };
+  if (typeof el.checkVisibility === "function") {
+    try { return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }); } catch { /* fall through */ }
+  }
+  for (let cur: Element | null = node; cur; cur = cur.parentElement) {
+    if (cur.hasAttribute("hidden")) return false;
+    if (cur.getAttribute("aria-hidden") === "true") return false;
+    const style = cur.getAttribute("style") ?? "";
+    if (/display\s*:\s*none/i.test(style) || /visibility\s*:\s*(hidden|collapse)/i.test(style)) return false;
+    const view = cur.ownerDocument?.defaultView;
+    if (view) {
+      const cs = view.getComputedStyle(cur);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse") return false;
+    }
+  }
+  if (node.tagName.toLowerCase() === "input" && node.getAttribute("type") === "hidden") return false;
+  return true;
+}
+
 function resolveSlot(document: Document, ladder: readonly string[]): SlotOutcome {
   for (let rung = 0; rung < ladder.length; rung += 1) {
     const selector = ladder[rung] as string;
-    const nodes = document.querySelectorAll(selector);
+    const nodes = Array.from(document.querySelectorAll(selector)).filter(isVisible);
 
     if (nodes.length === 0) continue;
     if (nodes.length > 1) {
-      return { ok: false, rung, detail: `rung ${rung} (${selector}) matched ${nodes.length} nodes` };
+      return { ok: false, rung, detail: `rung ${rung} (${selector}) matched ${nodes.length} visible nodes` };
     }
     return { ok: true, node: nodes[0] as Element, rung };
   }
