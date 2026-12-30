@@ -430,6 +430,16 @@ describe("composer resolution walks the ladder and fails closed — G8.2, G8.7",
     expect(result.rung).toBe(0);
   });
 
+  it("ignores hidden login forms beside the visible composer (logged-out layout)", () => {
+    const doc = parseFixture(`<!doctype html><html><body><main>
+      <form style="display:none"><div contenteditable="true"></div></form>
+      <form hidden><textarea></textarea></form>
+      <form><div id="prompt-textarea" contenteditable="true"></div></form>
+    </main></body></html>`);
+    const result = resolveComposer(chatgptComposer, doc);
+    expect(result.ok).toBe(true);
+  });
+
   it("refuses a field that is not inside the resolved root", () => {
     // The id matches, the form matches, and the node is not in it. This is the case a single
     // `querySelector` cannot distinguish from success.

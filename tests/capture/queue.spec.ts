@@ -171,6 +171,19 @@ describe("acknowledgement is the only removal (G2.1)", () => {
     expect(state.entries.map((entry) => entry.event.eventId)).toEqual(["evt-1", "evt-3"]);
   });
 
+  it("concurrent drains send each entry once (idempotency guard)", async () => {
+    let sends = 0;
+    const send = async () => { sends += 1; await new Promise((r) => setTimeout(r, 5)); return acknowledged(`rec-${sends}`); };
+    const [a, b] = await Promise.all([
+      drainQueue({ send, now: () => at(10_000) }),
+      drainQueue({ send, now: () => at(10_000) }),
+    ]);
+    expect(sends).toBe(3);
+    expect(a.delivered).toBe(3);
+    expect(b.delivered).toBe(3);
+    expect((await readQueue()).entries).toHaveLength(0);
+  });
+
   it("exposes no second way to shrink the queue", () => {
     // Inspected on the module namespace, not on a list written next to the assertion: a future
     // `clearQueue`/`evict` helper would be a code path that discards an unacknowledged capture,

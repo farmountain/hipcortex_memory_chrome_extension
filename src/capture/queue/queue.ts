@@ -395,11 +395,21 @@ export function removeAcknowledged(state: QueueState, acknowledgedEventIds: read
  * runtime will never accept block every capture behind it, which is an indefinite stall — the
  * outcome this project treats as worse than a slow queue.
  */
-export async function drainQueue(deps: DrainDeps): Promise<DrainOutcome> {
+let drainInFlight: Promise<DrainOutcome> | null = null;
+
+/** Concurrent drains (alarm + startup + onDelivered) must not both send the same entry. */
+export function drainQueue(deps: DrainDeps): Promise<DrainOutcome> {
+  if (drainInFlight) return drainInFlight;
+  drainInFlight = drainQueueOnce(deps).finally(() => { drainInFlight = null; });
+  return drainInFlight;
+}
+
+async function drainQueueOnce(deps: DrainDeps): Promise<DrainOutcome> {
   const now = deps.now?.() ?? new Date();
   const batchLimit = deps.batchLimit ?? DRAIN_BATCH_LIMIT;
   const state = await readQueue();
-  const due = dueEntries(state, now).slice(0, batchLimit);
+  const seen = new Set<string>();
+  const due = dueEntries(state, now).filter((e) => !seen.has(e.event.eventId) && seen.add(e.event.eventId)).slice(0, batchLimit);
 
   if (due.length === 0) {
     const retention = retentionState(state);
