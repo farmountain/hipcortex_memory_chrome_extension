@@ -32,7 +32,7 @@ count on purpose:
 |-------|---------|-------------------|
 | `pending` | Enqueued, never attempted through the queue, or the last attempt's verdict was cleared. | It is due once `nextAttemptAt` passes. |
 | `transient` | The attempt failed for a reason another attempt could still fix — the core was down, timed out, or answered with a status that is not an acknowledgement. | It is retried on the backoff schedule. |
-| `refused` | The runtime made a **decision about this record** and said so, with its own reason text. | It is still retried, but the retry repeats the same answer until the condition the runtime named is fixed. |
+| `refused` | The runtime made a **decision about this record** and said so, with its own reason text. | Parked (SEC-02 option A, owner decision 2026-12-29): never rescheduled, visible with reason, kept in this browser until the user exports or explicitly discards it. Nothing is deleted automatically. |
 
 The distinction is load-bearing and was the finding that produced this change. A `403` from the
 runtime's PII precondition and a dropped connection used to produce the same number and no

@@ -23,6 +23,7 @@ import {
   QUEUE_SPILL_LIMIT,
   QUEUE_STORAGE_KEY,
   backoffDelayMs,
+  discardRefused,
   drainQueue,
   dueEntries,
   enqueueEvent,
@@ -38,6 +39,7 @@ import { toEgressRecord } from "../../src/schema/index.js";
 import type { CaptureEvent } from "../../src/schema/index.js";
 import type { SendFailureKind, SendFailureReason, SendResult } from "../../src/api/transport/index.js";
 import * as queueModule from "../../src/capture/queue/queue.js";
+import { refusalReasonOf } from "../../src/api/transport/acknowledge.js";
 
 const T0 = new Date("2025-01-15T00:00:00.000Z");
 
@@ -176,7 +178,7 @@ describe("acknowledgement is the only removal (G2.1)", () => {
     const shrinking = Object.keys(queueModule).filter((name) =>
       /clear|evict|drop|discard|trim|prune|reset|flush|purge/i.test(name)
     );
-    expect(shrinking).toEqual([]);
+    expect(shrinking).toEqual(["discardRefused"]); // SEC-02: explicit user discard of refused only
 
     const removers = Object.keys(queueModule).filter((name) => /remov|delete/i.test(name));
     expect(removers).toEqual(["removeAcknowledged"]);
@@ -514,28 +516,22 @@ describe("a refusal is a state, not an ending — G2.2 (task 5.3)", () => {
     expect((await readQueue()).entries).toHaveLength(1);
   });
 
-  it("delivers the same capture once the runtime accepts it, with no state to clear first", async () => {
+  it("parks a refused capture: never rescheduled, kept until explicit discard (SEC-02 A)", async () => {
     await enqueueEvent(makeCaptureEvent({ eventId: "evt-refused", text: TEXT }), T0);
     await drainQueue({
       send: async () => refused("HTTP_ERROR", { kind: "refused", refusalReason: REASON }),
       now: () => at(10_000),
     });
-
-    const delivered: string[] = [];
+    const sends: string[] = [];
     const second = await drainQueue({
-      send: async (event) => {
-        delivered.push(event.eventId);
-        return acknowledged("rec-refused-then-accepted");
-      },
+      send: async (event) => { sends.push(event.eventId); return acknowledged("rec-x"); },
       now: () => at(600_000),
     });
-
-    // The entry was still due, unmodified, and left the queue on an acknowledgement — the refusal did
-    // not have to be withdrawn, and there is no `clearRefusal` step for a caller to forget.
-    expect(delivered).toEqual(["evt-refused"]);
-    expect(second.delivered).toBe(1);
-    expect(second.retention).toMatchObject({ queued: 0, refused: 0, retrying: 0, refusals: [] });
-    expect((await readQueue()).entries).toEqual([]);
+    expect(sends).toEqual([]);
+    expect(second.attempted).toBe(0);
+    expect(second.retention).toMatchObject({ queued: 1, refused: 1, retrying: 0 });
+    expect(second.retention.message).toContain("parked in this browser and are not retried");
+    expect(second.retention.message).toContain("nothing is deleted automatically");
   });
 });
 
@@ -560,5 +556,17 @@ describe("helper sanity", () => {
     expect(removeAcknowledged({ entries, paused: false }, [])).toEqual({ entries, paused: false });
     expect(removeAcknowledged({ entries, paused: false }, ["evt-2"]).entries).toHaveLength(1);
     expect(removeAcknowledged({ entries, paused: false }, ["evt-1"]).entries).toHaveLength(0);
+  });
+});
+
+describe("SEC-01/02", () => {
+  it("strips matched token from refusal reason", () => {
+    expect(refusalReasonOf({ error: 'precondition blocked: PII risk=0.90 patterns=["PII:4155550134"]' })).toBe("precondition blocked: PII risk=0.90");
+  });
+  it("discardRefused removes only refused entry", () => {
+    const mk=(id:string,outcome:"refused"|"pending")=>({event:makeCaptureEvent({eventId:id}),attempts:1,enqueuedAt:T0.toISOString(),nextAttemptAt:T0.toISOString(),outcome,refusalReason:null});
+    const state={entries:[mk("a","refused"),mk("b","pending")],paused:false};
+    expect(discardRefused(state,"a").entries.map(e=>e.event.eventId)).toEqual(["b"]);
+    expect(discardRefused(state,"b").entries).toHaveLength(2);
   });
 });

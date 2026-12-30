@@ -29,7 +29,7 @@ repository already asserts.
 
 | | |
 |---|---|
-| File | `hipcortex-chrome-extension-v0.2.4.zip` |
+| File | `hipcortex-chrome-extension-v0.2.5.zip` |
 | Built by | `npm run package` |
 | Size | 253,613 bytes |
 | Entries | 171 |

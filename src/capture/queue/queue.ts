@@ -180,9 +180,8 @@ export function pauseMessage(unacknowledged: number): string {
 export function refusalMessage(refused: number, queued: number): string {
   return (
     `The runtime refused ${refused} of the ${queued} waiting conversation${queued === 1 ? "" : "s"}. ` +
-    `A refusal is the runtime's decision about the record, so retrying will keep getting the same ` +
-    `answer until the condition it names is fixed. The capture${refused === 1 ? " has" : "s have"} ` +
-    `not been discarded and can still be exported.`
+    `Refused captures are parked in this browser and are not retried. They are kept until you ` +
+    `export or discard them below; nothing is deleted automatically.`
   );
 }
 
@@ -333,7 +332,11 @@ export async function enqueueEvent(event: CaptureEvent, now: Date = new Date()):
 
 /** Entries whose `nextAttemptAt` has passed, in FIFO order. */
 export function dueEntries(state: QueueState, now: Date = new Date()): readonly QueueEntry[] {
-  return state.entries.filter((entry) => Date.parse(entry.nextAttemptAt) <= now.getTime());
+  // SEC-02 option A (owner decision 2026-12-29): a refused capture is parked, never
+  // rescheduled. It stays visible/exportable until the user explicitly discards it.
+  return state.entries.filter(
+    (entry) => entry.outcome !== "refused" && Date.parse(entry.nextAttemptAt) <= now.getTime()
+  );
 }
 
 /** What one failed attempt concluded, in the terms the entry stores. */
@@ -372,6 +375,12 @@ export function markAttempt(entry: QueueEntry, failure: AttemptFailure, now: Dat
  *
  * It is given event ids, and those ids can only have come from an acknowledged send.
  */
+/** Explicit user-authorized discard of a refused entry (SEC-02). Never called automatically. */
+export function discardRefused(state: QueueState, eventId: string): QueueState {
+  const entries = state.entries.filter((e) => !(e.event.eventId === eventId && e.outcome === "refused"));
+  return { entries, paused: entries.length >= QUEUE_SPILL_LIMIT };
+}
+
 export function removeAcknowledged(state: QueueState, acknowledgedEventIds: readonly string[]): QueueState {
   if (acknowledgedEventIds.length === 0) return state;
   const acknowledged = new Set(acknowledgedEventIds);
