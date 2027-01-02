@@ -98,7 +98,7 @@ Load unpacked → select `dist/`. This is the only install path that works today
 > ([listing](https://chromewebstore.google.com/detail/pjapbnibehgmgilenkgndfpfjkokikbl));
 > the submission archive is also attached to the
 > [`v0.2.3` release](https://github.com/farmountain/hipcortex_memory_chrome_extension/releases/tag/v0.2.3)
-> as `hipcortex-chrome-extension-v0.2.6.zip`. The listing's short description is the manifest's
+> as `hipcortex-chrome-extension-v0.2.7.zip`. The listing's short description is the manifest's
 > `description`, and it reads:
 >
 > > **Stop losing your AI conversations.** Keep ChatGPT, Claude, Grok and Gemini chats in a
