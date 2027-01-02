@@ -53,3 +53,5 @@ input[type="file"] {
 .report.err { border-color: rgba(255,107,107,0.3); }
 .report .report-head { font-weight: 600; margin-bottom: 6px; }
 .report .report-note { color: var(--muted); }
+
+.setup-steps{margin:14px 0 0 20px;line-height:1.7;font-size:14px}.download-core{display:inline-block;text-decoration:none;border-radius:var(--radius);padding:10px 18px;font-weight:600}

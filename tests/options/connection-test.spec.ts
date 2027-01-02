@@ -118,7 +118,8 @@ describe("the connection test names what was tried — task 8.3", () => {
     const mock = await runTest(healthy(), { fieldValue: "not a url" });
 
     expect(textOf("status")).toContain("Enter a valid base URL");
-    expect(sentTypes(mock)).not.toContain("HEALTH_CHECK");
+    // one HEALTH_CHECK is the first-run setup poll; test button adds none
+    expect(sentTypes(mock).filter(t=>t==="HEALTH_CHECK")).toHaveLength(1);
   });
 });
 
