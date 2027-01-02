@@ -9,6 +9,7 @@ import type {
 import { DEFAULT_SETTINGS, TRANSPORT_MODES } from "./types/index.js";
 import { isLoopbackUrl } from "./api/transport/endpoints.js";
 import { declaredOrigins, describeSiteAccess, queryAllowedOrigins } from "./ui/site-access.js";
+import { CORE_POLL_MS, describeCoreSetup } from "./ui/core-setup.js";
 
 function send<T>(msg: unknown): Promise<MessageResponse<T>> {
   return new Promise((resolve) => chrome.runtime.sendMessage(msg, (r) => resolve(r as MessageResponse<T>)));
@@ -69,6 +70,11 @@ async function grantSiteAccess(): Promise<void> {
 
   const granted = await chrome.permissions.request({ origins });
   await refreshSiteAccess();
+  if (!(await refreshCoreSetup())) {
+    const timer = window.setInterval(() => {
+      void refreshCoreSetup().then((ok) => { if (ok) window.clearInterval(timer); });
+    }, CORE_POLL_MS);
+  }
 
   if (!granted) {
     showStatus(
@@ -359,6 +365,16 @@ export function describeLookup(
   ];
 }
 
+async function refreshCoreSetup(): Promise<boolean> {
+  const el = document.getElementById("core-setup-status");
+  if (!el) return true;
+  const r = await send<HealthReport>({ type: "HEALTH_CHECK" });
+  const [text, ok] = describeCoreSetup(r.data);
+  el.textContent = text;
+  el.className = `report ${ok ? "ok" : "err"}`;
+  return ok;
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const res = await send<ExtensionSettings>({ type: "GET_SETTINGS" });
   const s = { ...DEFAULT_SETTINGS, ...(res.data ?? {}) };
@@ -366,6 +382,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   persistedApiUrl = s.apiUrl;
 
   await refreshSiteAccess();
+  if (!(await refreshCoreSetup())) {
+    const timer = window.setInterval(() => {
+      void refreshCoreSetup().then((ok) => { if (ok) window.clearInterval(timer); });
+    }, CORE_POLL_MS);
+  }
   field<HTMLButtonElement>("btn-grant-sites").addEventListener("click", () => {
     void grantSiteAccess();
   });
